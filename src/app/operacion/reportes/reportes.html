@@ -1,0 +1,504 @@
+<section class="reports">
+  <header class="page-header">
+    <div>
+      <p>Reporting</p>
+      <h1>Reportes de tickets</h1>
+      <span>Analiza rangos largos, compara periodos, revisa SLA de espera y exporta datos para trabajo externo.</span>
+    </div>
+    <div class="header-actions">
+      @if (resumen(); as data) {
+        <span class="summary-chip">{{ data.totals.totalTickets }} tickets</span>
+      }
+      <button type="button" class="secondary" [disabled]="exportando() || cargando()" (click)="exportar('csv')">CSV</button>
+      <button type="button" class="primary" [disabled]="exportando() || cargando()" (click)="exportar('excel')">Excel</button>
+      <button type="button" class="secondary" [disabled]="exportando() || cargando()" (click)="exportarAmbos()">CSV + Excel</button>
+    </div>
+  </header>
+
+  <app-mostrar-errores [errores]="errores()" />
+
+  @if (mensaje()) {
+    <div class="message" role="status">{{ mensaje() }}</div>
+  }
+
+  <section class="quick-actions" aria-label="Rangos rapidos de reporte">
+    <div>
+      <p>Rangos rapidos</p>
+      <strong>Consulta operacional frecuente</strong>
+    </div>
+    <div>
+      <button type="button" class="ghost" [disabled]="cargando()" (click)="aplicarRangoRapido(7)">Ultimos 7 dias</button>
+      <button type="button" class="ghost" [disabled]="cargando()" (click)="aplicarRangoRapido(30)">Ultimos 30 dias</button>
+      <button type="button" class="ghost" [disabled]="cargando()" (click)="aplicarRangoRapido(90)">Ultimos 90 dias</button>
+    </div>
+  </section>
+
+  <form [formGroup]="filtrosForm" (ngSubmit)="buscar()" class="filters">
+    <div class="filters-heading">
+      <div>
+        <p>Filtros</p>
+        <strong>Segmenta el reporte</strong>
+      </div>
+      <span>{{ cargando() ? 'Actualizando metricas...' : 'Listo para consultar' }}</span>
+    </div>
+
+    <label>
+      <span>Desde</span>
+      <input type="date" formControlName="ticketDateFrom" />
+    </label>
+
+    <label>
+      <span>Hasta</span>
+      <input type="date" formControlName="ticketDateTo" />
+    </label>
+
+    <label>
+      <span>Comparar por</span>
+      <select formControlName="granularity">
+        <option value="DAY">Dia</option>
+        <option value="WEEK">Semana</option>
+        <option value="MONTH">Mes</option>
+      </select>
+    </label>
+
+    <label>
+      <span>SLA espera min</span>
+      <input type="number" min="1" max="240" formControlName="slaWaitingMinutes" />
+    </label>
+
+    <label>
+      <span>Sede</span>
+      <select formControlName="branchId" [disabled]="cargandoOpciones()">
+        <option value="">Todas</option>
+        @for (sucursal of sucursales(); track sucursal.value) {
+          <option [value]="sucursal.value">{{ sucursal.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      <span>Fila</span>
+      <select formControlName="queueId">
+        <option value="">Todas</option>
+        @for (fila of filas(); track fila.value) {
+          <option [value]="fila.value">{{ fila.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      <span>Servicio de fila</span>
+      <select formControlName="queueServiceId">
+        <option value="">{{ placeholderServicioFila() }}</option>
+        @for (servicio of servicios(); track servicio.queueServiceId) {
+          <option [value]="servicio.queueServiceId">{{ servicio.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      <span>Origen</span>
+      <select formControlName="sourceId">
+        <option value="">Todos</option>
+        @for (origen of origenes(); track origen.value) {
+          <option [value]="origen.value">{{ origen.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      <span>Prioridad</span>
+      <select formControlName="priorityId">
+        <option value="">Todas</option>
+        @for (prioridad of prioridades(); track prioridad.value) {
+          <option [value]="prioridad.value">{{ prioridad.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      <span>Estado</span>
+      <select formControlName="statusId">
+        <option value="">Todos</option>
+        @for (estado of estados(); track estado.value) {
+          <option [value]="estado.value">{{ estado.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      <span>Funcionario</span>
+      <select formControlName="staffId">
+        <option value="">Todos</option>
+        @for (funcionario of funcionarios(); track funcionario.value) {
+          <option [value]="funcionario.value">{{ funcionario.label }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="actions">
+      <button type="submit" class="primary" [disabled]="cargando()">Buscar</button>
+      <button type="button" class="ghost" [disabled]="cargando()" (click)="limpiar()">Limpiar</button>
+    </div>
+  </form>
+
+  @if (resumen(); as data) {
+    <section class="kpi-grid">
+      <article class="kpi-card">
+        <span>Total</span>
+        <strong>{{ data.totals.totalTickets }}</strong>
+        <small>{{ etiquetaGranularidad(data.granularity) }} / {{ data.ticketDateFrom }} a {{ data.ticketDateTo }}</small>
+      </article>
+
+      <article class="kpi-card">
+        <span>Completados</span>
+        <strong>{{ data.totals.completedTickets }}</strong>
+        <small>{{ data.totals.completedRate }}% del total</small>
+      </article>
+
+      <article class="kpi-card">
+        <span>Espera promedio</span>
+        <strong>{{ formatearSegundos(data.averageTimes.averageWaitingSeconds) }}</strong>
+        <small>SLA objetivo {{ formatearSegundos(data.sla.targetWaitingSeconds) }}</small>
+      </article>
+
+      <article class="kpi-card">
+        <span>SLA espera</span>
+        <strong>{{ data.sla.complianceRate }}%</strong>
+        <small>
+          <span [class]="claseSla(data.sla.status)">{{ etiquetaSla(data.sla.status) }}</span>
+          {{ data.sla.withinTargetTickets }} / {{ data.sla.eligibleTickets }}
+        </small>
+      </article>
+    </section>
+
+    @if (reporteSinDatos()) {
+      <section class="panel empty-state empty-state--report">
+        <strong>No hay tickets en este rango</strong>
+        <span>Prueba ampliando fechas, quitando filtros de sede/fila o revisando si hubo emision de tickets en el periodo.</span>
+        <div>
+          <button type="button" class="ghost" (click)="aplicarRangoRapido(30)">Volver a 30 dias</button>
+          <button type="button" class="secondary" (click)="limpiar()">Limpiar filtros</button>
+        </div>
+      </section>
+    }
+
+    <section class="panel periods-panel">
+      <header>
+        <div>
+          <p>Comparativo</p>
+          <h2>{{ etiquetaGranularidad(data.granularity) }}</h2>
+        </div>
+        <strong>{{ data.periods.length }} periodos</strong>
+      </header>
+
+      @if (!cargando() && data.periods.length === 0) {
+        <div class="empty-state">
+          <strong>Sin datos</strong>
+          <span>No hay tickets para el rango y filtros seleccionados.</span>
+          <div>
+            <button type="button" class="ghost" (click)="aplicarRangoRapido(30)">Volver a 30 dias</button>
+            <button type="button" class="secondary" (click)="limpiar()">Limpiar filtros</button>
+          </div>
+        </div>
+      }
+
+      <div class="period-list">
+        @for (periodo of data.periods; track trackPeriodo($index, periodo)) {
+          <article class="period-row">
+            <div class="period-main">
+              <strong>{{ periodo.periodLabel }}</strong>
+              <span>{{ periodo.issuedTickets }} emitidos / {{ periodo.completedTickets }} completados</span>
+            </div>
+            <div class="bar-track">
+              <span class="bar-fill" [style.width.%]="anchoPeriodo(periodo)"></span>
+            </div>
+            <dl>
+              <div>
+                <dt>Espera</dt>
+                <dd>{{ formatearSegundos(periodo.averageWaitingSeconds) }}</dd>
+              </div>
+              <div>
+                <dt>Atencion</dt>
+                <dd>{{ formatearSegundos(periodo.averageServiceSeconds) }}</dd>
+              </div>
+              <div>
+                <dt>SLA</dt>
+                <dd><span [class]="claseSla(periodo.slaStatus)">{{ periodo.slaComplianceRate }}%</span></dd>
+              </div>
+              <div>
+                <dt>Aus./Canc.</dt>
+                <dd>{{ periodo.noShowTickets }} / {{ periodo.cancelledTickets }}</dd>
+              </div>
+            </dl>
+          </article>
+        }
+      </div>
+    </section>
+
+    <section class="business-grid" aria-label="Reportes operacionales de negocio">
+      <article class="panel business-panel">
+        <header>
+          <div>
+            <p>Productividad</p>
+            <h2>Por sede</h2>
+          </div>
+          <strong>{{ data.breakdowns.byBranchProductivity.length }} sedes</strong>
+        </header>
+
+        @if (data.breakdowns.byBranchProductivity.length === 0) {
+          <div class="empty-state empty-state--compact">
+            <strong>Sin actividad por sede</strong>
+            <span>No hay datos suficientes con los filtros actuales.</span>
+          </div>
+        }
+
+        <div class="metric-list">
+          @for (item of data.breakdowns.byBranchProductivity; track trackProductividad($index, item)) {
+            <article class="metric-row">
+              <div class="metric-copy">
+                <strong>{{ item.branchName }}</strong>
+                <span>{{ item.totalTickets }} tickets / {{ item.completedRate }}% completados</span>
+              </div>
+              <div class="metric-bar" aria-hidden="true">
+                <span [style.width.%]="anchoProductividad(item)"></span>
+              </div>
+              <dl class="metric-stats">
+                <div>
+                  <dt>No-show</dt>
+                  <dd>{{ item.noShowRate }}%</dd>
+                </div>
+                <div>
+                  <dt>Cancel.</dt>
+                  <dd>{{ item.cancelledRate }}%</dd>
+                </div>
+                <div>
+                  <dt>Espera</dt>
+                  <dd>{{ formatearSegundos(item.averageWaitingSeconds) }}</dd>
+                </div>
+              </dl>
+            </article>
+          }
+        </div>
+      </article>
+
+      <article class="panel business-panel">
+        <header>
+          <div>
+            <p>Demanda</p>
+            <h2>Por franja horaria</h2>
+          </div>
+          <strong>{{ data.breakdowns.byHour.length }} franjas</strong>
+        </header>
+
+        @if (data.breakdowns.byHour.length === 0) {
+          <div class="empty-state empty-state--compact">
+            <strong>Sin franjas con tickets</strong>
+            <span>El rango no registra emisiones por hora.</span>
+          </div>
+        }
+
+        <div class="metric-list metric-list--compact">
+          @for (item of data.breakdowns.byHour; track trackHora($index, item)) {
+            <article class="metric-row metric-row--tight">
+              <div class="metric-copy">
+                <strong>{{ item.hourLabel }}</strong>
+                <span>{{ item.issuedTickets }} emitidos / espera {{ formatearSegundos(item.averageWaitingSeconds) }}</span>
+              </div>
+              <div class="metric-bar metric-bar--slim" aria-hidden="true">
+                <span [style.width.%]="anchoHora(item)"></span>
+              </div>
+              <span [class]="claseSla(item.slaStatus)">{{ item.slaComplianceRate }}%</span>
+            </article>
+          }
+        </div>
+      </article>
+
+      <article class="panel business-panel business-panel--wide">
+        <header>
+          <div>
+            <p>Ranking</p>
+            <h2>Servicios con mayor carga</h2>
+          </div>
+          <strong>Top {{ data.breakdowns.byService.length }}</strong>
+        </header>
+
+        @if (data.breakdowns.byService.length === 0) {
+          <div class="empty-state empty-state--compact">
+            <strong>Sin servicios para rankear</strong>
+            <span>No hay servicios con tickets en este periodo.</span>
+          </div>
+        }
+
+        <div class="service-ranking">
+          @for (item of data.breakdowns.byService; track trackServicio($index, item)) {
+            <article class="service-row">
+              <div class="service-main">
+                <strong>{{ item.serviceName }}</strong>
+                <span>{{ item.branchName }} / {{ item.queueName }}</span>
+              </div>
+              <div class="metric-bar" aria-hidden="true">
+                <span [style.width.%]="anchoServicio(item)"></span>
+              </div>
+              <dl class="metric-stats metric-stats--wide">
+                <div>
+                  <dt>Tickets</dt>
+                  <dd>{{ item.totalTickets }}</dd>
+                </div>
+                <div>
+                  <dt>Part.</dt>
+                  <dd>{{ item.percentage }}%</dd>
+                </div>
+                <div>
+                  <dt>No-show</dt>
+                  <dd>{{ item.noShowRate }}%</dd>
+                </div>
+                <div>
+                  <dt>SLA</dt>
+                  <dd><span [class]="claseSla(item.slaStatus)">{{ item.slaComplianceRate }}%</span></dd>
+                </div>
+              </dl>
+            </article>
+          }
+        </div>
+      </article>
+
+      <article class="panel business-panel">
+        <header>
+          <div>
+            <p>Resultado</p>
+            <h2>Abandono y no-show</h2>
+          </div>
+        </header>
+
+        <div class="outcome-list">
+          @for (item of data.breakdowns.byOutcome; track trackResultado($index, item)) {
+            <div class="outcome-row">
+              <div>
+                <strong>{{ item.label }}</strong>
+                <span>{{ item.rate }}% del total</span>
+              </div>
+              <b>{{ item.tickets }}</b>
+            </div>
+          }
+        </div>
+      </article>
+
+      <article class="panel business-panel business-panel--wide">
+        <header>
+          <div>
+            <p>Cumplimiento</p>
+            <h2>SLA por fila</h2>
+          </div>
+          <strong>{{ data.sla.targetWaitingSeconds / 60 }} min objetivo</strong>
+        </header>
+
+        @if (data.breakdowns.byQueueSla.length === 0) {
+          <div class="empty-state empty-state--compact">
+            <strong>Sin filas evaluables</strong>
+            <span>No hay tickets con tiempo de espera calculado.</span>
+          </div>
+        }
+
+        <div class="sla-list">
+          @for (item of data.breakdowns.byQueueSla; track trackFilaSla($index, item)) {
+            <article class="sla-row">
+              <div class="service-main">
+                <strong>{{ item.queueName }}</strong>
+                <span>{{ item.branchName }} / {{ item.withinTargetTickets }} dentro, {{ item.breachedTickets }} fuera</span>
+              </div>
+              <div class="metric-bar metric-bar--sla" aria-hidden="true">
+                <span [class]="item.status === 'CRITICAL' ? 'metric-fill metric-fill--danger' : item.status === 'WARNING' ? 'metric-fill metric-fill--warning' : 'metric-fill'" [style.width.%]="anchoSla(item)"></span>
+              </div>
+              <dl class="metric-stats">
+                <div>
+                  <dt>SLA</dt>
+                  <dd><span [class]="claseSla(item.status)">{{ item.complianceRate }}%</span></dd>
+                </div>
+                <div>
+                  <dt>Tickets</dt>
+                  <dd>{{ item.totalTickets }}</dd>
+                </div>
+                <div>
+                  <dt>Espera</dt>
+                  <dd>{{ formatearSegundos(item.averageWaitingSeconds) }}</dd>
+                </div>
+              </dl>
+            </article>
+          }
+        </div>
+      </article>
+    </section>
+
+    <section class="breakdown-grid">
+      <article class="panel">
+        <header>
+          <div>
+            <p>Distribucion</p>
+            <h2>Por sede</h2>
+          </div>
+        </header>
+        <ng-container *ngTemplateOutlet="breakdown; context: { items: data.breakdowns.byBranch }"></ng-container>
+      </article>
+
+      <article class="panel">
+        <header>
+          <div>
+            <p>Distribucion</p>
+            <h2>Por origen</h2>
+          </div>
+        </header>
+        <ng-container *ngTemplateOutlet="breakdown; context: { items: data.breakdowns.bySource }"></ng-container>
+      </article>
+
+      <article class="panel">
+        <header>
+          <div>
+            <p>Distribucion</p>
+            <h2>Por prioridad</h2>
+          </div>
+        </header>
+        <ng-container *ngTemplateOutlet="breakdown; context: { items: data.breakdowns.byPriority }"></ng-container>
+      </article>
+    </section>
+
+    <ng-template #breakdown let-items="items">
+      @if (items.length === 0) {
+        <div class="empty-state empty-state--compact">
+          <strong>Sin datos</strong>
+          <span>Este segmento no tuvo actividad en el periodo.</span>
+        </div>
+      }
+
+      <div class="breakdown-list">
+        @for (item of items; track trackBreakdown($index, item)) {
+          <div class="breakdown-item">
+            <div>
+              <strong>{{ item.label }}</strong>
+              <span>{{ item.totalTickets }} tickets / {{ item.percentage }}%</span>
+            </div>
+            <span [class]="claseSla(item.slaStatus)">{{ item.slaComplianceRate }}%</span>
+          </div>
+        }
+      </div>
+    </ng-template>
+  } @else if (cargando()) {
+    <section class="panel">
+      <div class="empty-state">
+        <strong>Cargando reporte</strong>
+        <span>Preparando metricas y comparativos.</span>
+      </div>
+    </section>
+  } @else {
+    <section class="panel">
+      <div class="empty-state">
+        <strong>Reporte sin cargar</strong>
+        <span>Selecciona un rango y presiona buscar para consultar indicadores operativos.</span>
+        <div>
+          <button type="button" class="secondary" (click)="buscar()">Buscar ahora</button>
+          <button type="button" class="ghost" (click)="aplicarRangoRapido(30)">Ultimos 30 dias</button>
+        </div>
+      </div>
+    </section>
+  }
+</section>

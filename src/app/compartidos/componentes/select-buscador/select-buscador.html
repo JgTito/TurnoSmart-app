@@ -1,0 +1,64 @@
+<div
+  class="search-select"
+  [class.search-select--open]="abierto()"
+  [class.search-select--disabled]="deshabilitado()"
+  [class.search-select--search-mode]="searchMode">
+  <div class="search-select__control">
+    <button
+      type="button"
+      class="search-select__trigger"
+      [class.search-select__trigger--placeholder]="!valor()"
+      [disabled]="deshabilitado()"
+      (click)="alternar()"
+      (keydown)="manejarTeclaControl($event)">
+      <span>{{ etiquetaSeleccionada() }}</span>
+      <span class="search-select__chevron" aria-hidden="true"></span>
+    </button>
+
+    @if (allowClear && valor() && !deshabilitado()) {
+      <button
+        type="button"
+        class="search-select__clear"
+        aria-label="Limpiar seleccion"
+        (click)="limpiar($event)">
+        x
+      </button>
+    }
+  </div>
+
+  @if (abierto()) {
+    <div class="search-select__panel" role="listbox">
+      <input
+        #searchInput
+        type="search"
+        class="search-select__search"
+        [value]="termino()"
+        [placeholder]="searchPlaceholder"
+        (input)="buscar($event)"
+        (keydown)="manejarTeclaBusqueda($event)" />
+
+      @if (loading) {
+        <div class="search-select__state">Buscando...</div>
+      } @else if (opcionesVisibles().length === 0) {
+        <div class="search-select__state">{{ emptyText }}</div>
+      } @else {
+        <div class="search-select__options">
+          @for (opcion of opcionesVisibles(); track opcion.value) {
+            <button
+              type="button"
+              role="option"
+              class="search-select__option"
+              [class.search-select__option--selected]="estaSeleccionada(opcion)"
+              [attr.aria-selected]="estaSeleccionada(opcion)"
+              (click)="seleccionar(opcion)">
+              <span>{{ opcion.label }}</span>
+              @if (opcion.isActive === false) {
+                <small>Inactiva</small>
+              }
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

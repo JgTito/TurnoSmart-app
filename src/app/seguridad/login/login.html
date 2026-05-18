@@ -1,0 +1,194 @@
+<main class="login-page">
+  <section class="login-shell" aria-label="Acceso a TurnoSmart">
+    <section class="access-panel" aria-labelledby="login-title">
+      <div class="brand-row" aria-label="TurnoSmart">
+        <span class="brand-symbol" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M5 7h14M5 12h14M5 17h8" />
+            <path d="M16 17l2 2 4-4" />
+          </svg>
+        </span>
+        <span>
+          <strong>TurnoSmart</strong>
+          <small>Plataforma operacional</small>
+        </span>
+      </div>
+
+      <header class="login-heading">
+        <p class="eyebrow">Sesion segura</p>
+        <h1 id="login-title">Ingresa a tu consola de atencion</h1>
+        <p>
+          Accede con tu cuenta para operar sedes, ventanillas, tickets y dispositivos autorizados.
+        </p>
+      </header>
+
+      
+
+      <app-mostrar-errores [errores]="errores()" />
+
+      <form [formGroup]="form" (ngSubmit)="guardar()" class="login-form" novalidate>
+        <div class="field">
+          <div class="field-label">
+            <label for="email">Correo</label>
+            <span>Obligatorio</span>
+          </div>
+          <div class="input-shell">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16v12H4z" />
+              <path d="m4 7 8 6 8-6" />
+            </svg>
+            <input
+              id="email"
+              type="email"
+              formControlName="email"
+              autocomplete="email"
+              inputmode="email"
+              placeholder="usuario@empresa.cl"
+              aria-describedby="email-help email-error"
+              [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" />
+          </div>
+          <small id="email-help" class="field-help">Usa el correo asociado a tu usuario operativo.</small>
+          @if (form.controls.email.touched && form.controls.email.hasError('required')) {
+            <small id="email-error" class="field-error">Ingresa tu correo para continuar.</small>
+          }
+          @if (form.controls.email.touched && form.controls.email.hasError('email')) {
+            <small id="email-error" class="field-error">El formato del correo no es valido.</small>
+          }
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <label for="password">Contrasena</label>
+            <span>Obligatorio</span>
+          </div>
+          <div class="input-shell input-shell--password">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 11V8a5 5 0 0 1 10 0v3" />
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+            </svg>
+            <input
+              id="password"
+              [type]="mostrarPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="current-password"
+              placeholder="Ingresa tu contrasena"
+              aria-describedby="password-help password-error caps-lock-warning"
+              [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+              (keydown)="actualizarCapsLock($event)"
+              (keyup)="actualizarCapsLock($event)"
+              (blur)="limpiarCapsLock()" />
+            <button
+              type="button"
+              class="icon-button"
+              [attr.aria-label]="mostrarPassword() ? 'Ocultar contrasena' : 'Mostrar contrasena'"
+              [attr.aria-pressed]="mostrarPassword()"
+              (click)="alternarPassword()">
+              @if (mostrarPassword()) {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M4 20 20 4" />
+                </svg>
+              } @else {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              }
+            </button>
+          </div>
+          <small id="password-help" class="field-help">La sesion se abrira solo con permisos vigentes.</small>
+          @if (capsLockActivo()) {
+            <small id="caps-lock-warning" class="field-warning">Bloq Mayus esta activo.</small>
+          }
+          @if (form.controls.password.touched && form.controls.password.hasError('required')) {
+            <small id="password-error" class="field-error">Ingresa tu contrasena.</small>
+          }
+        </div>
+
+        <div class="form-options">
+          <label class="remember">
+            <input type="checkbox" formControlName="recordarCorreo" />
+            <span>Recordar correo en este equipo</span>
+          </label>
+        </div>
+
+        <button type="submit" class="primary-button" [disabled]="enviando()">
+          @if (enviando()) {
+            <span class="spinner" aria-hidden="true"></span>
+            Validando credenciales
+          } @else {
+            Entrar a TurnoSmart
+          }
+        </button>
+      </form>
+
+      <nav class="device-links" aria-label="Accesos de dispositivos">
+        <a routerLink="/totem">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="3" width="14" height="18" rx="2" />
+            <path d="M9 18h6" />
+          </svg>
+          Totem
+        </a>
+        <a routerLink="/pantalla-publica">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="12" rx="2" />
+            <path d="M8 21h8M12 17v4" />
+          </svg>
+          Pantalla publica
+        </a>
+      </nav>
+    </section>
+
+    <aside class="operations-panel" aria-label="Contexto operacional">
+      <div class="panel-topline">
+        <span>Operacion en tiempo real</span>
+        <strong>Sistema protegido</strong>
+      </div>
+
+      <div class="operations-copy">
+        <p class="eyebrow">TurnoSmart</p>
+        <h2>Una entrada clara para equipos de atencion presencial.</h2>
+        <p>
+          Login pensado para funcionarios, supervisores y administradores que trabajan con filas,
+          modulos, dispositivos y auditoria durante toda la jornada.
+        </p>
+      </div>
+
+      <dl class="ops-grid" aria-label="Capacidades principales">
+        <div>
+          <dt>Sedes</dt>
+          <dd>Acceso filtrado por permisos</dd>
+        </div>
+        <div>
+          <dt>Tickets</dt>
+          <dd>Llamado y seguimiento operativo</dd>
+        </div>
+        <div>
+          <dt>Dispositivos</dt>
+          <dd>Totems y pantallas publicas</dd>
+        </div>
+        <div>
+          <dt>Auditoria</dt>
+          <dd>Trazabilidad de acciones</dd>
+        </div>
+      </dl>
+
+      <ol class="flow-list" aria-label="Flujo operacional principal">
+        <li>
+          <span>01</span>
+          <p>Abre tu sesion con rol y sede autorizados.</p>
+        </li>
+        <li>
+          <span>02</span>
+          <p>Opera filas, ventanillas y tickets en tiempo real.</p>
+        </li>
+        <li>
+          <span>03</span>
+          <p>Supervisa dispositivos, reportes y auditoria.</p>
+        </li>
+      </ol>
+    </aside>
+  </section>
+</main>

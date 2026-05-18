@@ -1,0 +1,181 @@
+<section class="queue-control">
+  <header class="page-header">
+    <div>
+      <p>Supervision operativa</p>
+      <h1>Control de filas</h1>
+      <span>Estado por sede, pausas activas y acciones rapidas para continuidad operacional.</span>
+    </div>
+    <div class="header-actions">
+      <span class="summary-chip">{{ totalFilas() }} filas</span>
+      <span class="summary-chip summary-chip--ok">{{ totalActivas() }} operativas</span>
+      <span class="summary-chip summary-chip--warning">{{ totalPausadas() }} pausadas</span>
+    </div>
+  </header>
+
+  <app-mostrar-errores [errores]="errores()" />
+
+  @if (mensaje()) {
+    <div class="message" role="status">{{ mensaje() }}</div>
+  }
+
+  <section class="panel">
+    <form [formGroup]="filtrosForm" (ngSubmit)="buscar()" class="filters">
+      <div class="field">
+        <span>Sede</span>
+        <app-select-buscador
+          formControlName="branchId"
+          [options]="sucursales()"
+          placeholder="Todas"
+          searchPlaceholder="Buscar sede..."
+          emptyText="Sin sedes"
+          [loading]="cargandoOpciones()"
+          [disabled]="cargandoOpciones()"
+          [searchMode]="true" />
+      </div>
+
+      <label>
+        <span>Estado</span>
+        <select formControlName="status">
+          <option value="">Todos</option>
+          <option value="ACTIVE">Operativas</option>
+          <option value="PAUSED">Pausadas</option>
+        </select>
+      </label>
+
+      <label>
+        <span>Busqueda</span>
+        <input type="search" formControlName="search" placeholder="Sede, fila, motivo, funcionario" />
+      </label>
+
+      <div class="actions">
+        <button type="submit" class="secondary" [disabled]="cargando()">Actualizar</button>
+        <button type="button" class="ghost" [disabled]="cargando()" (click)="limpiar()">Limpiar</button>
+      </div>
+    </form>
+  </section>
+
+  @if (filaSeleccionada(); as fila) {
+    <section class="panel action-panel">
+      <header>
+        <div>
+          <p>Accion rapida</p>
+          <h2>Pausar {{ fila.queueName }}</h2>
+        </div>
+        <span class="badge">{{ fila.branchName }}</span>
+      </header>
+
+      <form [formGroup]="accionForm" (ngSubmit)="pausarSeleccionada()" class="pause-form">
+        <label>
+          <span>Motivo</span>
+          <select formControlName="pauseReasonId">
+            <option value="">Selecciona un motivo</option>
+            @for (motivo of motivosPausa(); track motivo.value) {
+              <option [value]="motivo.value">{{ motivo.label }}</option>
+            }
+          </select>
+          @if (accionForm.controls.pauseReasonId.touched && accionForm.controls.pauseReasonId.invalid) {
+            <small class="error">Selecciona un motivo.</small>
+          }
+        </label>
+
+        <label>
+          <span>Notas internas</span>
+          <textarea rows="2" formControlName="notes" placeholder="Detalle breve"></textarea>
+        </label>
+
+        <div class="actions">
+          <button type="submit" class="danger" [disabled]="ejecutando()">Pausar fila</button>
+          <button type="button" class="ghost" [disabled]="ejecutando()" (click)="cancelarPausa()">Cancelar</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="panel table-panel">
+    <header>
+      <div>
+        <p>Filas por sede</p>
+        <h2>Estado operacional</h2>
+      </div>
+      @if (cargando()) {
+        <strong>Cargando...</strong>
+      } @else {
+        <strong>{{ filasFiltradas().length }} visibles</strong>
+      }
+    </header>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Fila</th>
+            <th>Sede</th>
+            <th>Prefijo</th>
+            <th>Estado</th>
+            <th>Motivo</th>
+            <th>Pausada por</th>
+            <th>Tiempo</th>
+            <th>Notas</th>
+            <th class="actions-col">Accion</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (!cargando() && filasFiltradas().length === 0) {
+            <tr>
+              <td colspan="9" class="empty">
+                <div class="empty-state empty-state--table">
+                  <strong>Sin filas</strong>
+                  <span>No hay filas para los filtros seleccionados.</span>
+                </div>
+              </td>
+            </tr>
+          }
+
+          @for (fila of filasFiltradas(); track trackFila($index, fila)) {
+            <tr>
+              <td>
+                <strong>{{ fila.queueName }}</strong>
+                <small>{{ fila.queueCode }}</small>
+              </td>
+              <td>{{ fila.branchName }}</td>
+              <td>{{ fila.ticketPrefix }}</td>
+              <td><span [class]="claseEstadoFila(fila)">{{ etiquetaEstadoFila(fila) }}</span></td>
+              <td>{{ fila.pauseReasonName ?? '-' }}</td>
+              <td>{{ fila.pausedByStaffName ?? '-' }}</td>
+              <td>
+                @if (fila.pausedAt) {
+                  <span>{{ formatearMinutos(fila.pausedMinutes) }}</span>
+                  <small>{{ fila.pausedAt | date:'short' }}</small>
+                } @else {
+                  -
+                }
+              </td>
+              <td>{{ fila.notes ?? '-' }}</td>
+              <td class="row-actions">
+                @if (fila.isPaused) {
+                  <button type="button" class="success" [disabled]="ejecutando()" (click)="reanudarFila(fila)">Reanudar</button>
+                } @else {
+                  <button type="button" class="danger" [disabled]="ejecutando()" (click)="seleccionarPausa(fila)">Pausar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  @if (modalFilas(); as modal) {
+    <app-modal-mensaje
+      [tipo]="modal.tipo"
+      [titulo]="modal.titulo"
+      [mensaje]="modal.mensaje"
+      [detalles]="modal.detalles ?? []"
+      [textoConfirmar]="modal.textoConfirmar ?? 'Aceptar'"
+      [textoCancelar]="modal.textoCancelar ?? 'Cancelar'"
+      [mostrarCancelar]="modal.mostrarCancelar ?? false"
+      (confirmar)="confirmarModalFilas()"
+      (cancelar)="cerrarModalFilas()"
+      (cerrar)="cerrarModalFilas()" />
+  }
+</section>

@@ -1,0 +1,224 @@
+<section class="account">
+  <app-mostrar-errores [errores]="errores()" />
+
+  @if (mensaje()) {
+    <div class="message" role="status">{{ mensaje() }}</div>
+  }
+
+  @if (perfil(); as datos) {
+    <header class="account-hero">
+      <div class="hero-identity">
+        <span class="profile-avatar" aria-hidden="true">{{ iniciales() }}</span>
+        <div>
+          <p class="eyebrow">Mi cuenta</p>
+          <h1>Perfil y seguridad</h1>
+          <span>Administra tu identidad de acceso y revisa el contexto operativo asignado a tu usuario.</span>
+        </div>
+      </div>
+
+      <aside class="hero-status" aria-label="Estado de cuenta">
+        <span [class]="datos.staffIsActive ? 'status-badge status-badge--ok' : 'status-badge'">
+          {{ estadoOperativo() }}
+        </span>
+        <small>{{ datos.email }}</small>
+      </aside>
+    </header>
+
+    <section class="account-metrics" aria-label="Resumen de cuenta">
+      <article>
+        <span>Roles</span>
+        <strong>{{ datos.roles.length }}</strong>
+        <small>{{ rolesResumen() }}</small>
+      </article>
+      <article>
+        <span>Sedes activas</span>
+        <strong>{{ sedesActivas().length }}</strong>
+        <small>Contextos donde puedes operar</small>
+      </article>
+      <article>
+        <span>Filas</span>
+        <strong>{{ filasActivas().length }}</strong>
+        <small>{{ filasConLlamado().length }} con permiso de llamado</small>
+      </article>
+    </section>
+
+    <section class="account-layout">
+      <aside class="identity-card panel">
+        <header>
+          <div>
+            <p>Identidad</p>
+            <h2>{{ datos.displayName || datos.email }}</h2>
+          </div>
+        </header>
+
+        <dl class="identity-list">
+          <div>
+            <dt>Correo</dt>
+            <dd>{{ datos.email }}</dd>
+          </div>
+          <div>
+            <dt>Usuario</dt>
+            <dd>{{ datos.userName }}</dd>
+          </div>
+          <div>
+            <dt>Funcionario</dt>
+            <dd>{{ datos.staffDisplayName || datos.staffCode || 'Sin funcionario asociado' }}</dd>
+          </div>
+          <div>
+            <dt>Estado</dt>
+            <dd>{{ estadoActivo(datos.staffIsActive) }}</dd>
+          </div>
+        </dl>
+
+        <div class="badges" aria-label="Roles asignados">
+          @for (rol of datos.roles; track rol) {
+            <span class="badge">{{ rol }}</span>
+          }
+        </div>
+      </aside>
+
+      <div class="forms-stack">
+        <article class="panel">
+          <header>
+            <div>
+              <p>Perfil</p>
+              <h2>Nombre visible</h2>
+            </div>
+            <span class="panel-note">Visible en navegacion y auditoria.</span>
+          </header>
+
+          <form [formGroup]="perfilForm" (ngSubmit)="guardarPerfil()" class="record-form">
+            <label>
+              <span>Nombre</span>
+              <input type="text" formControlName="displayName" maxlength="150" autocomplete="name" />
+              @if (perfilControl('displayName').touched && perfilControl('displayName').hasError('required')) {
+                <small class="error">Campo obligatorio.</small>
+              }
+              @if (perfilControl('displayName').touched && perfilControl('displayName').hasError('maxlength')) {
+                <small class="error">Maximo 150 caracteres.</small>
+              }
+            </label>
+
+            <footer>
+              <button type="submit" class="primary" [disabled]="guardandoPerfil() || cargando()">
+                {{ guardandoPerfil() ? 'Guardando...' : 'Guardar perfil' }}
+              </button>
+            </footer>
+          </form>
+        </article>
+
+        <article class="panel security-panel">
+          <header>
+            <div>
+              <p>Seguridad</p>
+              <h2>Cambiar contrasena</h2>
+            </div>
+            <span class="panel-note">Al cambiarla se cerrara la sesion actual.</span>
+          </header>
+
+          <form [formGroup]="passwordForm" (ngSubmit)="cambiarPassword()" class="record-form">
+            <label>
+              <span>Contrasena actual</span>
+              <input type="password" formControlName="currentPassword" autocomplete="current-password" />
+              @if (passwordControl('currentPassword').touched && passwordControl('currentPassword').hasError('required')) {
+                <small class="error">Campo obligatorio.</small>
+              }
+            </label>
+
+            <div class="password-grid">
+              <label>
+                <span>Nueva contrasena</span>
+                <input type="password" formControlName="newPassword" autocomplete="new-password" />
+                @if (passwordControl('newPassword').touched && passwordControl('newPassword').hasError('required')) {
+                  <small class="error">Campo obligatorio.</small>
+                }
+                @if (passwordControl('newPassword').touched && passwordControl('newPassword').hasError('minlength')) {
+                  <small class="error">Debe tener al menos 8 caracteres.</small>
+                }
+              </label>
+
+              <label>
+                <span>Confirmar nueva contrasena</span>
+                <input type="password" formControlName="confirmPassword" autocomplete="new-password" />
+                @if (passwordControl('confirmPassword').touched && passwordControl('confirmPassword').hasError('required')) {
+                  <small class="error">Campo obligatorio.</small>
+                }
+                @if (passwordNoCoincide()) {
+                  <small class="error">La confirmacion no coincide.</small>
+                }
+              </label>
+            </div>
+
+            <div class="security-hint">
+              <strong>Recomendacion</strong>
+              <span>Usa una contrasena unica, de al menos 8 caracteres, y evita reutilizar claves de otros sistemas.</span>
+            </div>
+
+            <footer>
+              <button type="submit" class="primary" [disabled]="cambiandoPassword()">
+                {{ cambiandoPassword() ? 'Cambiando...' : 'Cambiar contrasena' }}
+              </button>
+            </footer>
+          </form>
+        </article>
+      </div>
+
+      <article class="panel access-panel">
+        <header>
+          <div>
+            <p>Acceso operativo</p>
+            <h2>Sucursales y filas</h2>
+          </div>
+        </header>
+
+        <div class="access-lists">
+          <section>
+            <div class="list-heading">
+              <h3>Sucursales</h3>
+              <span>{{ datos.branches.length }} asignadas</span>
+            </div>
+            @if (datos.branches.length === 0) {
+              <p class="empty">Sin sucursales asociadas.</p>
+            }
+            @for (sucursal of datos.branches; track sucursal.branchId) {
+              <div class="access-row">
+                <div>
+                  <strong>{{ sucursal.branchName }}</strong>
+                  <small>{{ sucursal.isDefault ? 'Sede predeterminada' : 'Sede asignada' }}</small>
+                </div>
+                <span [class]="sucursal.isActive ? 'badge badge--ok' : 'badge'">
+                  {{ sucursal.isDefault ? 'Predeterminada' : estadoActivo(sucursal.isActive) }}
+                </span>
+              </div>
+            }
+          </section>
+
+          <section>
+            <div class="list-heading">
+              <h3>Filas</h3>
+              <span>{{ datos.queues.length }} asignadas</span>
+            </div>
+            @if (datos.queues.length === 0) {
+              <p class="empty">Sin filas asociadas.</p>
+            }
+            @for (fila of datos.queues; track fila.branchId + '-' + fila.queueId) {
+              <div class="access-row">
+                <div>
+                  <strong>{{ fila.queueName }}</strong>
+                  <small>{{ fila.branchName }}</small>
+                </div>
+                <span [class]="fila.canCall && fila.isActive ? 'badge badge--ok' : 'badge'">
+                  {{ fila.canCall ? 'Puede llamar' : 'Solo consulta' }}
+                </span>
+              </div>
+            }
+          </section>
+        </div>
+      </article>
+    </section>
+  } @else if (cargando()) {
+    <section class="panel loading-panel">
+      <p class="empty">Cargando perfil...</p>
+    </section>
+  }
+</section>

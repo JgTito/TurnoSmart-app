@@ -1,0 +1,384 @@
+<section class="observability">
+  <header class="page-header">
+    <div>
+      <p>Observabilidad operativa</p>
+      <h1>Salud funcional</h1>
+      <span>Monitorea dispositivos, tickets atascados, sesiones abiertas, colas pausadas y eventos funcionales.</span>
+    </div>
+    @if (resumen(); as data) {
+      <div class="header-actions">
+        <span class="summary-chip">{{ data.status.label }}</span>
+        <span class="summary-chip">{{ data.generatedAt | date:'shortTime' }}</span>
+      </div>
+    }
+  </header>
+
+  <app-mostrar-errores [errores]="errores()" />
+
+  @if (mensaje()) {
+    <div class="message" role="status">{{ mensaje() }}</div>
+  }
+
+  <section class="technical-health" aria-label="Salud tecnica">
+    <header>
+      <div>
+        <p>Salud tecnica</p>
+        <h2>API y base de datos</h2>
+        <span>Consulta directa a /health, /health/live y /health/ready.</span>
+      </div>
+      <button type="button" class="secondary" [disabled]="saludTecnica().cargando" (click)="refrescarSaludTecnica()">
+        {{ saludTecnica().cargando ? 'Consultando...' : 'Actualizar salud tecnica' }}
+      </button>
+    </header>
+
+    <div class="health-grid">
+      <article>
+        <div>
+          <span>API</span>
+          <strong>{{ etiquetaHealth(estadoApi()) }}</strong>
+          @if (obtenerCheck('self'); as apiCheck) {
+            <small>{{ apiCheck.description || 'Servicio HTTP disponible.' }}</small>
+          } @else {
+            <small>Esperando respuesta de /health/live.</small>
+          }
+        </div>
+        <span [class]="claseHealth(estadoApi())">{{ estadoApi() }}</span>
+      </article>
+
+      <article>
+        <div>
+          <span>Base de datos</span>
+          <strong>{{ etiquetaHealth(estadoBaseDatos()) }}</strong>
+          @if (obtenerCheck('sql-server'); as dbCheck) {
+            <small>{{ dbCheck.description || dbCheck.error || 'SQL Server disponible.' }}</small>
+          } @else {
+            <small>Esperando respuesta de /health/ready.</small>
+          }
+        </div>
+        <span [class]="claseHealth(estadoBaseDatos())">{{ estadoBaseDatos() }}</span>
+      </article>
+
+      <article>
+        <div>
+          <span>Ultima consulta</span>
+          <strong>{{ saludTecnica().consultadoAt ? (saludTecnica().consultadoAt | date:'shortTime') : 'Pendiente' }}</strong>
+          <small>
+            @if (saludTecnica().error) {
+              {{ saludTecnica().error }}
+            } @else {
+              Duracion total {{ saludTecnica().general?.totalDurationMs ?? 0 }} ms.
+            }
+          </small>
+        </div>
+        <span [class]="claseHealth(saludTecnica().general?.status)">{{ saludTecnica().general?.status ?? 'Unknown' }}</span>
+      </article>
+    </div>
+  </section>
+
+  <section class="panel">
+    <form [formGroup]="filtrosForm" (ngSubmit)="buscar()" class="filters">
+      <label>
+        <span>Sucursal</span>
+        <select formControlName="branchId">
+          <option value="">Todas</option>
+          @for (sucursal of sucursales(); track sucursal.value) {
+            <option [value]="sucursal.value">{{ sucursal.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        <span>Dispositivo offline</span>
+        <input type="number" min="5" max="1440" formControlName="deviceOfflineMinutes" />
+      </label>
+
+      <label>
+        <span>Espera atascada</span>
+        <input type="number" min="5" max="240" formControlName="stuckWaitingMinutes" />
+      </label>
+
+      <label>
+        <span>Llamado atascado</span>
+        <input type="number" min="2" max="120" formControlName="stuckCalledMinutes" />
+      </label>
+
+      <label>
+        <span>Atencion extensa</span>
+        <input type="number" min="5" max="240" formControlName="stuckInServiceMinutes" />
+      </label>
+
+      <label>
+        <span>Sesion larga</span>
+        <input type="number" min="1" max="24" formControlName="longSessionHours" />
+      </label>
+
+      <label>
+        <span>Eventos recientes</span>
+        <input type="number" min="1" max="168" formControlName="recentEventsHours" />
+      </label>
+
+      <div class="actions">
+        <button type="submit" class="secondary" [disabled]="cargando() || cargandoOpciones()">Actualizar</button>
+        <button type="button" class="ghost" [disabled]="cargando()" (click)="limpiar()">Restablecer</button>
+      </div>
+    </form>
+  </section>
+
+  @if (resumen(); as data) {
+    <section [class]="claseEstado(data.status.level)">
+      <div>
+        <p>Estado general</p>
+        <h2>{{ data.status.label }}</h2>
+        <span>{{ data.status.criticalCount }} criticos · {{ data.status.warningCount }} advertencias</span>
+      </div>
+      <dl>
+        <div>
+          <dt>Dispositivos offline</dt>
+          <dd>{{ data.devices.offline }}</dd>
+        </div>
+        <div>
+          <dt>Tickets atascados</dt>
+          <dd>{{ totalTicketsAtascados() }}</dd>
+        </div>
+        <div>
+          <dt>Sesiones abiertas</dt>
+          <dd>{{ data.counterSessions.openTotal }}</dd>
+        </div>
+        <div>
+          <dt>Colas pausadas</dt>
+          <dd>{{ data.queuePauses.pausedTotal }}</dd>
+        </div>
+        <div>
+          <dt>Eventos funcionales</dt>
+          <dd>{{ totalEventosFuncionales() }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="kpi-grid">
+      <article class="kpi-card">
+        <p>Dispositivos</p>
+        <strong>{{ data.devices.online }} / {{ data.devices.total }}</strong>
+        <span>online · {{ data.devices.withoutHeartbeat }} sin heartbeat</span>
+      </article>
+      <article class="kpi-card">
+        <p>Totems</p>
+        <strong>{{ data.devices.totems.online }} / {{ data.devices.totems.total }}</strong>
+        <span>{{ data.devices.totems.offline }} offline</span>
+      </article>
+      <article class="kpi-card">
+        <p>Pantallas</p>
+        <strong>{{ data.devices.publicDisplays.online }} / {{ data.devices.publicDisplays.total }}</strong>
+        <span>{{ data.devices.publicDisplays.offline }} offline</span>
+      </article>
+      <article class="kpi-card">
+        <p>SignalR</p>
+        <strong>{{ data.realtime.errors }}</strong>
+        <span>{{ data.realtime.warnings }} advertencias</span>
+      </article>
+      <article class="kpi-card">
+        <p>Impresion</p>
+        <strong>{{ data.printing.errors }}</strong>
+        <span>{{ data.printing.warnings }} advertencias</span>
+      </article>
+    </section>
+
+    <section class="monitor-grid">
+      <article class="panel">
+        <header>
+          <div>
+            <p>Dispositivos</p>
+            <h2>Offline o sin heartbeat</h2>
+          </div>
+          <strong>{{ data.devices.offline }} casos</strong>
+        </header>
+
+        @if (data.devices.offlineDevices.length === 0) {
+          <div class="empty-state empty-state--panel">
+            <strong>Dispositivos operativos</strong>
+            <span>No hay totems ni pantallas fuera de umbral.</span>
+          </div>
+        } @else {
+          <div class="list-stack">
+            @for (device of data.devices.offlineDevices; track device.deviceType + '-' + device.deviceId) {
+              <div class="list-item">
+                <div>
+                  <strong>{{ device.name }}</strong>
+                  <span>{{ etiquetaDispositivo(device.deviceType) }} · {{ device.branchName }} · {{ device.code }}</span>
+                </div>
+                <span class="badge badge--danger">{{ formatearMinutos(device.minutesSinceHeartbeat) }}</span>
+              </div>
+            }
+          </div>
+        }
+      </article>
+
+      <article class="panel">
+        <header>
+          <div>
+            <p>Tickets</p>
+            <h2>Atascados</h2>
+          </div>
+          <strong>{{ totalTicketsAtascados() }} casos</strong>
+        </header>
+
+        @if (data.tickets.stuckTickets.length === 0) {
+          <div class="empty-state empty-state--panel">
+            <strong>Flujo normal</strong>
+            <span>No hay tickets superando los umbrales definidos.</span>
+          </div>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Estado</th>
+                  <th>Fila</th>
+                  <th>Tiempo</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (ticket of data.tickets.stuckTickets; track trackTicket($index, ticket)) {
+                  <tr>
+                    <td><strong>{{ ticket.issuedCode }}</strong><small>{{ ticket.branchName }}</small></td>
+                    <td><span class="badge badge--warning">{{ ticket.statusName }}</span></td>
+                    <td>{{ ticket.queueName }}</td>
+                    <td>{{ formatearMinutos(ticket.minutesInState) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </article>
+
+      <article class="panel">
+        <header>
+          <div>
+            <p>Ventanillas</p>
+            <h2>Sesiones abiertas</h2>
+          </div>
+          <strong>{{ data.counterSessions.openTotal }} abiertas</strong>
+        </header>
+
+        @if (data.counterSessions.sessions.length === 0) {
+          <div class="empty-state empty-state--panel">
+            <strong>Sin sesiones abiertas</strong>
+            <span>No hay ventanillas abiertas para los filtros actuales.</span>
+          </div>
+        } @else {
+          <div class="list-stack">
+            @for (session of data.counterSessions.sessions; track session.counterSessionId) {
+              <div class="list-item">
+                <div>
+                  <strong>{{ session.counterName }}</strong>
+                  <span>{{ session.staffDisplayName }} · {{ session.branchName }}</span>
+                </div>
+                <span [class]="session.isPaused ? 'badge badge--warning' : 'badge'">
+                  {{ session.isPaused ? 'Pausada' : formatearMinutos(session.openMinutes) }}
+                </span>
+              </div>
+            }
+          </div>
+        }
+      </article>
+
+      <article class="panel">
+        <header>
+          <div>
+            <p>Colas</p>
+            <h2>Pausas activas</h2>
+          </div>
+          <strong>{{ data.queuePauses.pausedTotal }} pausadas</strong>
+        </header>
+
+        @if (data.queuePauses.queues.length === 0) {
+          <div class="empty-state empty-state--panel">
+            <strong>Colas disponibles</strong>
+            <span>No hay filas pausadas en este momento.</span>
+          </div>
+        } @else {
+          <div class="list-stack">
+            @for (queue of data.queuePauses.queues; track trackQueuePause($index, queue)) {
+              <div class="list-item">
+                <div>
+                  <strong>{{ queue.queueName }}</strong>
+                  <span>{{ queue.branchName }} · {{ queue.pauseReasonName }}</span>
+                </div>
+                <span class="badge badge--warning">{{ formatearMinutos(queue.pausedMinutes) }}</span>
+              </div>
+            }
+          </div>
+        }
+      </article>
+
+      <article class="panel event-panel">
+        <header>
+          <div>
+            <p>Realtime</p>
+            <h2>Eventos SignalR</h2>
+          </div>
+          <strong>{{ data.realtime.errors }} errores</strong>
+        </header>
+
+        @if (data.realtime.recentEvents.length === 0) {
+          <div class="empty-state empty-state--panel">
+            <strong>Sin eventos recientes</strong>
+            <span>No hay errores o advertencias de conexion realtime.</span>
+          </div>
+        } @else {
+          <div class="event-list">
+            @for (event of data.realtime.recentEvents; track trackEvent($index, event)) {
+              <article>
+                <span [class]="claseSeveridad(event.severity)">{{ event.severity }}</span>
+                <div>
+                  <strong>{{ event.eventType }}</strong>
+                  <p>{{ event.message || 'Evento registrado.' }}</p>
+                  <small>{{ event.occurredAt | date:'short' }} · {{ event.branchName || 'Sin sede' }}</small>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </article>
+
+      <article class="panel event-panel">
+        <header>
+          <div>
+            <p>Impresion</p>
+            <h2>Eventos de tickets</h2>
+          </div>
+          <strong>{{ data.printing.errors }} errores</strong>
+        </header>
+
+        @if (data.printing.recentEvents.length === 0) {
+          <div class="empty-state empty-state--panel">
+            <strong>Sin eventos recientes</strong>
+            <span>No hay errores o advertencias de impresion reportados por dispositivos.</span>
+          </div>
+        } @else {
+          <div class="event-list">
+            @for (event of data.printing.recentEvents; track trackEvent($index, event)) {
+              <article>
+                <span [class]="claseSeveridad(event.severity)">{{ event.severity }}</span>
+                <div>
+                  <strong>{{ event.eventType }}</strong>
+                  <p>{{ event.message || 'Evento registrado.' }}</p>
+                  <small>{{ event.occurredAt | date:'short' }} · {{ event.branchName || 'Sin sede' }}</small>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </article>
+    </section>
+  } @else if (!cargando()) {
+    <section class="panel">
+      <div class="empty-state empty-state--panel">
+        <strong>Sin datos cargados</strong>
+        <span>Actualiza el monitoreo para revisar la salud funcional de la operacion.</span>
+      </div>
+    </section>
+  }
+</section>

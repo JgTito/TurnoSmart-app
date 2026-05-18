@@ -1,0 +1,276 @@
+@if (config(); as cfg) {
+  <section class="maintainer">
+    <header class="page-header">
+      <div>
+        <p>Mantenedor de sistema</p>
+        <h1>{{ cfg.titulo }}</h1>
+        <span>{{ cfg.descripcion }}</span>
+      </div>
+      <div class="header-actions">
+        <span class="summary-chip">{{ totalCount() }} registros</span>
+        @if (totalSeleccionados() > 0) {
+          <span class="summary-chip summary-chip--selection">{{ totalSeleccionados() }} seleccionados</span>
+          <button type="button" class="secondary" [disabled]="cargando()" (click)="exportarSeleccionados()">
+            Exportar seleccion
+          </button>
+          <button type="button" class="danger" [disabled]="cargando()" (click)="eliminarSeleccionados()">
+            {{ textoEliminar() }} seleccionados
+          </button>
+          <button type="button" class="ghost" (click)="limpiarSeleccion()">Quitar seleccion</button>
+        }
+        <button type="button" class="primary" (click)="abrirNuevo()">Nuevo</button>
+      </div>
+    </header>
+
+    @if (proteccionActual(); as proteccion) {
+      <section class="critical-notice">
+        <span>{{ proteccion.badge }}</span>
+        <div>
+          <strong>{{ proteccion.title }}</strong>
+          <p>{{ proteccion.message }}</p>
+        </div>
+      </section>
+    }
+
+    <form [formGroup]="filtrosForm" (ngSubmit)="buscar()" class="filters">
+      @for (filtro of cfg.filters; track filtro.key) {
+        <label
+          class="filter-field"
+          [class.field--select]="filtro.type === 'select'"
+          [class.field--search-select]="usaSelectBuscador(filtro)">
+          <span>{{ filtro.label }}</span>
+          @if (usaSelectBuscador(filtro)) {
+            <app-select-buscador
+              [formControlName]="filtro.key"
+              [options]="opcionesBuscador(filtro, 'filters')"
+              [placeholder]="placeholderSelect(filtro, 'filters')"
+              [searchPlaceholder]="placeholderBusqueda(filtro)"
+              [emptyText]="textoSinOpciones(filtro, 'filters')"
+              [disabled]="selectDependientePendiente(filtro, 'filters')"
+              [searchMode]="true" />
+          } @else if (filtro.type === 'select') {
+            <select [formControlName]="filtro.key">
+              <option value="">{{ placeholderSelect(filtro, 'filters') }}</option>
+              @for (opcion of opcionesCampo(filtro, 'filters'); track opcion.valor) {
+                <option [value]="opcion.valor">{{ opcion.etiqueta }}</option>
+              }
+            </select>
+          } @else {
+            <input [type]="filtro.type" [formControlName]="filtro.key" />
+          }
+        </label>
+      }
+      <div class="filter-actions">
+        <button type="submit" class="secondary">Buscar</button>
+        <button type="button" class="ghost" (click)="limpiarFiltros()">Limpiar</button>
+      </div>
+    </form>
+
+    <app-mostrar-errores [errores]="errores()" />
+
+    <section class="table-card">
+      <div class="table-meta">
+        <strong>{{ totalCount() }} registros</strong>
+        @if (cargando()) {
+          <span>Cargando...</span>
+        } @else {
+          <span>Pagina {{ pagina() }} de {{ totalPages() || 1 }}</span>
+        }
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="select-col">
+                <input
+                  type="checkbox"
+                  aria-label="Seleccionar registros de la pagina"
+                  [checked]="todosPaginaSeleccionados()"
+                  [disabled]="cargando() || !hayRegistrosSeleccionables()"
+                  (change)="alternarSeleccionPagina($any($event.target).checked)" />
+              </th>
+              @for (columna of cfg.columns; track columna.key) {
+                <th>{{ columna.label }}</th>
+              }
+              <th class="actions-col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (!cargando() && registros().length === 0) {
+              <tr>
+                <td [attr.colspan]="cfg.columns.length + 2" class="empty">
+                  <div class="empty-state empty-state--table">
+                    <strong>Sin registros</strong>
+                    <span>Ajusta los filtros o crea un nuevo registro para comenzar a operar este mantenedor.</span>
+                    <button type="button" class="primary" (click)="abrirNuevo()">Crear registro</button>
+                  </div>
+                </td>
+              </tr>
+            }
+
+            @for (registro of registros(); track obtenerRegistroId(registro)) {
+              <tr [class.row-selected]="estaSeleccionado(registro)">
+                <td class="select-col" data-label="Seleccion">
+                  <input
+                    type="checkbox"
+                    aria-label="Seleccionar registro"
+                    [checked]="estaSeleccionado(registro)"
+                    [disabled]="!puedeSeleccionar(registro)"
+                    (change)="alternarSeleccion(registro, $any($event.target).checked)" />
+                </td>
+                @for (columna of cfg.columns; track columna.key) {
+                  <td [attr.data-label]="columna.label">
+                    @if (columna.type === 'status') {
+                      <span [class]="registro[columna.key] ? 'badge badge--ok' : 'badge'">
+                        {{ valorColumna(registro, columna) }}
+                      </span>
+                    } @else if (columna.type === 'checkbox') {
+                      <span [class]="registro[columna.key] ? 'badge badge--ok' : 'badge'">
+                        {{ valorColumna(registro, columna) }}
+                      </span>
+                    } @else {
+                      {{ valorColumna(registro, columna) }}
+                    }
+                  </td>
+                }
+                <td class="row-actions" data-label="Acciones">
+                  @if (esRegistroSistema(registro)) {
+                    <span class="system-badge">{{ cfg.protection?.badge ?? 'Sistema' }}</span>
+                  }
+                  <button type="button" class="ghost" (click)="abrirEdicion(registro)">Editar</button>
+                  <button type="button" class="danger" [disabled]="eliminacionBloqueada(registro)" (click)="eliminar(registro)">
+                    {{ textoEliminar() }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <footer class="pagination">
+        <button type="button" class="ghost" [disabled]="pagina() <= 1" (click)="paginaAnterior()">Anterior</button>
+        <button type="button" class="ghost" [disabled]="pagina() >= totalPages()" (click)="paginaSiguiente()">Siguiente</button>
+      </footer>
+    </section>
+  </section>
+
+  @if (modalAbierto()) {
+    <div class="modal-backdrop" role="presentation">
+      <section class="modal" role="dialog" aria-modal="true">
+        <header>
+          <div>
+            <p>{{ cfg.titulo }}</p>
+            <h2>{{ tituloModal() }}</h2>
+          </div>
+          <button type="button" class="icon-close" aria-label="Cerrar" (click)="cerrarModal()">x</button>
+        </header>
+
+        <form [formGroup]="form" (ngSubmit)="guardar()" class="record-form">
+          <app-mostrar-errores [errores]="errores()" />
+
+          @if (proteccionActual(); as proteccion) {
+            <section [class]="registroSistemaEditando() ? 'critical-notice critical-notice--modal' : 'critical-notice critical-notice--modal critical-notice--soft'">
+              <span>{{ registroSistemaEditando() ? proteccion.badge : 'Critico' }}</span>
+              <div>
+                <strong>{{ registroSistemaEditando() ? 'Registro base protegido' : proteccion.title }}</strong>
+                <p>
+                  {{ registroSistemaEditando()
+                    ? 'Este registro participa en reglas internas. Los campos estructurales quedan bloqueados y se guardan con su valor actual.'
+                    : proteccion.message }}
+                </p>
+              </div>
+            </section>
+          }
+
+          <div class="form-grid">
+            @for (campo of cfg.fields; track campo.key) {
+              <label
+                class="form-field"
+                [class.wide]="campo.type === 'textarea'"
+                [class.field--select]="campo.type === 'select'"
+                [class.field--search-select]="usaSelectBuscador(campo)"
+                [class.field--checkbox]="campo.type === 'checkbox'">
+                <span>{{ campo.label }}</span>
+
+                @if (campo.type === 'textarea') {
+                  <textarea [formControlName]="campo.key" [attr.maxlength]="campo.maxLength ?? null"></textarea>
+                } @else if (usaSelectBuscador(campo)) {
+                  <app-select-buscador
+                    [formControlName]="campo.key"
+                    [options]="opcionesBuscador(campo, 'form')"
+                    [placeholder]="placeholderSelect(campo, 'form')"
+                    [searchPlaceholder]="placeholderBusqueda(campo)"
+                    [emptyText]="textoSinOpciones(campo, 'form')"
+                    [disabled]="selectDependientePendiente(campo, 'form')"
+                    [searchMode]="true" />
+                } @else if (campo.type === 'select') {
+                  <select [formControlName]="campo.key">
+                    <option value="">{{ placeholderSelect(campo, 'form') }}</option>
+                    @for (opcion of opcionesCampo(campo, 'form'); track opcion.valor) {
+                      <option [value]="opcion.valor">{{ opcion.etiqueta }}</option>
+                    }
+                  </select>
+                } @else if (campo.type === 'checkbox') {
+                  <span class="check-row">
+                    <input type="checkbox" [formControlName]="campo.key" />
+                    <small>Habilitado</small>
+                  </span>
+                } @else {
+                  <input
+                    [type]="campo.type"
+                    [formControlName]="campo.key"
+                    [attr.maxlength]="campo.maxLength ?? null"
+                    [attr.minlength]="campo.minLength ?? null"
+                    [attr.min]="campo.min ?? null"
+                    [placeholder]="campo.placeholder ?? ''" />
+                }
+
+                @if (campo.helper) {
+                  <small>{{ campo.helper }}</small>
+                }
+                @if (campoBloqueado(campo)) {
+                  <small class="locked-helper">Campo bloqueado para registros base del sistema.</small>
+                }
+                @if (control(campo.key).touched && control(campo.key).hasError('required')) {
+                  <small class="error">Campo obligatorio.</small>
+                }
+                @if (control(campo.key).touched && control(campo.key).hasError('maxlength')) {
+                  <small class="error">Supera el largo maximo permitido.</small>
+                }
+                @if (control(campo.key).touched && control(campo.key).hasError('minlength')) {
+                  <small class="error">No cumple el largo minimo requerido.</small>
+                }
+                @if (control(campo.key).touched && control(campo.key).hasError('min')) {
+                  <small class="error">El valor debe ser mayor.</small>
+                }
+              </label>
+            }
+          </div>
+
+          <footer>
+            <button type="button" class="ghost" (click)="cerrarModal()">Cancelar</button>
+            <button type="submit" class="primary" [disabled]="guardando()">
+              {{ guardando() ? 'Guardando...' : 'Guardar' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (modalConfirmacion(); as modal) {
+    <app-modal-mensaje
+      [tipo]="modal.tipo"
+      [titulo]="modal.titulo"
+      [mensaje]="modal.mensaje"
+      [detalles]="modal.detalles ?? []"
+      [textoConfirmar]="modal.textoConfirmar ?? 'Aceptar'"
+      [textoCancelar]="modal.textoCancelar ?? 'Cancelar'"
+      [mostrarCancelar]="modal.mostrarCancelar ?? false"
+      (confirmar)="confirmarModalConfirmacion()"
+      (cancelar)="cerrarModalConfirmacion()"
+      (cerrar)="cerrarModalConfirmacion()" />
+  }
+}

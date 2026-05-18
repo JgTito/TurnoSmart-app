@@ -1,0 +1,536 @@
+<section class="audit">
+  <header class="page-header">
+    <div>
+      <p>Auditoria operacional</p>
+      <h1>Centro de trazabilidad</h1>
+      <span>Linea de tiempo para soporte diario y bitacora tecnica separada para diagnostico fino.</span>
+    </div>
+    <div class="header-actions">
+      <span class="summary-chip">{{ totalLineaTiempo() }} eventos operativos</span>
+      <span class="summary-chip summary-chip--muted">{{ totalCount() }} registros tecnicos</span>
+    </div>
+  </header>
+
+  <app-mostrar-errores [errores]="errores()" />
+
+  @if (mensaje()) {
+    <div class="message" role="status">{{ mensaje() }}</div>
+  }
+
+  <section class="context-bar">
+    <article>
+      <span>Vista activa</span>
+      <strong>{{ vistaActiva() === 'LINEA_TIEMPO' ? 'Linea de tiempo' : 'Bitacora tecnica' }}</strong>
+    </article>
+    <article>
+      <span>Eventos operativos</span>
+      <strong>{{ totalLineaTiempo() }}</strong>
+    </article>
+    <article>
+      <span>Alertas en pagina</span>
+      <strong>{{ eventosCriticosPagina() }} criticos / {{ eventosAdvertenciaPagina() }} atencion</strong>
+    </article>
+    <article>
+      <span>Registros tecnicos</span>
+      <strong>{{ totalCount() }}</strong>
+    </article>
+  </section>
+
+  <nav class="view-tabs" aria-label="Vistas de auditoria">
+    <button
+      type="button"
+      [class.tab--active]="vistaActiva() === 'LINEA_TIEMPO'"
+      (click)="cambiarVista('LINEA_TIEMPO')">
+      Linea de tiempo
+    </button>
+    <button
+      type="button"
+      [class.tab--active]="vistaActiva() === 'BITACORA'"
+      (click)="cambiarVista('BITACORA')">
+      Bitacora tecnica
+    </button>
+  </nav>
+
+  @if (vistaActiva() === 'LINEA_TIEMPO') {
+    <section class="workspace-grid">
+      <aside class="panel filter-panel">
+        <header>
+          <div>
+            <p>Filtros</p>
+            <h2>Busqueda operacional</h2>
+          </div>
+          <div class="quick-range">
+            <button type="button" class="ghost" (click)="aplicarRangoRapidoLineaTiempo('HOY')">Hoy</button>
+            <button type="button" class="ghost" (click)="aplicarRangoRapidoLineaTiempo('24H')">24h</button>
+            <button type="button" class="ghost" (click)="aplicarRangoRapidoLineaTiempo('7D')">7 dias</button>
+          </div>
+        </header>
+
+        <form [formGroup]="lineaTiempoForm" (ngSubmit)="buscarLineaTiempo()" class="filters">
+          <div class="field">
+            <span>Sede</span>
+            <app-select-buscador
+              formControlName="branchId"
+              [options]="sucursales()"
+              placeholder="Todas"
+              searchPlaceholder="Buscar sede..."
+              emptyText="Sin sedes"
+              [loading]="cargandoOpciones()"
+              [searchMode]="true" />
+          </div>
+
+          <div class="field">
+            <span>Funcionario</span>
+            <app-select-buscador
+              formControlName="staffId"
+              [options]="funcionariosLineaTiempo()"
+              placeholder="Todos"
+              searchPlaceholder="Buscar funcionario..."
+              emptyText="Sin funcionarios"
+              [loading]="cargandoOpciones()"
+              [searchMode]="true" />
+          </div>
+
+          <label>
+            <span>Codigo de ticket</span>
+            <input type="text" formControlName="ticketCode" placeholder="Ej: A-001" />
+          </label>
+
+          <label>
+            <span>Codigo de dispositivo</span>
+            <input type="text" formControlName="deviceCode" placeholder="Ej: TOTEM-DEMO-01" />
+          </label>
+
+          <label>
+            <span>Tipo de dispositivo</span>
+            <select formControlName="deviceType">
+              <option value="">Todos</option>
+              <option value="TOTEM">Totem</option>
+              <option value="PUBLIC_DISPLAY">Pantalla publica</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Desde</span>
+            <input type="datetime-local" formControlName="occurredFrom" />
+          </label>
+
+          <label>
+            <span>Hasta</span>
+            <input type="datetime-local" formControlName="occurredTo" />
+          </label>
+
+          <label class="search-field">
+            <span>Buscar</span>
+            <input type="search" formControlName="search" placeholder="Fila, modulo, accion..." />
+          </label>
+
+          <details class="advanced-filters">
+            <summary>Filtros tecnicos avanzados</summary>
+            <div>
+              <label>
+                <span>ID interno del ticket</span>
+                <input type="number" formControlName="ticketId" inputmode="numeric" />
+              </label>
+
+              <label>
+                <span>ID interno de sesion</span>
+                <input type="number" formControlName="counterSessionId" inputmode="numeric" />
+              </label>
+
+              <label>
+                <span>ID interno de dispositivo</span>
+                <input type="number" formControlName="deviceId" inputmode="numeric" />
+              </label>
+            </div>
+          </details>
+
+          <div class="actions">
+            <button type="submit" class="primary" [disabled]="cargandoLineaTiempo() || cargandoOpciones()">Buscar</button>
+            <button type="button" class="ghost" (click)="limpiarLineaTiempo()">Limpiar</button>
+          </div>
+        </form>
+      </aside>
+
+      <section class="panel timeline-panel">
+        <header>
+          <div>
+            <p>Linea de tiempo</p>
+            <h2>Actividad por ticket, ventanilla o dispositivo</h2>
+          </div>
+          <div class="bulk-actions">
+            <label class="check-inline">
+              <input
+                type="checkbox"
+                [checked]="todosLineaTiempoSeleccionados()"
+                [disabled]="cargandoLineaTiempo() || lineaTiempo().length === 0"
+                (change)="alternarSeleccionPaginaLineaTiempo($any($event.target).checked)" />
+              <span>Pagina</span>
+            </label>
+            <strong>{{ totalLineaTiempo() }} eventos</strong>
+            @if (totalSeleccionLineaTiempo() > 0) {
+              <span class="selection-count">{{ totalSeleccionLineaTiempo() }} seleccionados</span>
+              <button type="button" class="secondary" (click)="exportarLineaTiempoSeleccionada()">Exportar seleccion</button>
+              <button type="button" class="ghost" (click)="limpiarSeleccionLineaTiempo()">Quitar seleccion</button>
+            }
+          </div>
+        </header>
+
+        @if (cargandoLineaTiempo()) {
+          <div class="loading-state">Cargando linea de tiempo...</div>
+        } @else if (lineaTiempo().length === 0) {
+          <div class="empty-state">
+            <strong>Sin actividad operacional</strong>
+            <span>No hay eventos para los filtros seleccionados. Prueba otra sede, ticket o rango de fechas.</span>
+            <div class="empty-actions">
+              <button type="button" class="ghost" (click)="aplicarRangoRapidoLineaTiempo('24H')">Ver ultimas 24h</button>
+              <button type="button" class="secondary" (click)="limpiarLineaTiempo()">Limpiar filtros</button>
+            </div>
+          </div>
+        } @else {
+          <ol class="timeline-list">
+            @for (evento of lineaTiempo(); track evento.eventId) {
+              <li class="timeline-item" [class.timeline-item--selected]="estaSeleccionadoLineaTiempo(evento)">
+                <div class="timeline-rail" aria-hidden="true">
+                  <span></span>
+                </div>
+                <article>
+                  <header>
+                    <div class="timeline-badges">
+                      <input
+                        type="checkbox"
+                        aria-label="Seleccionar evento"
+                        [checked]="estaSeleccionadoLineaTiempo(evento)"
+                        (change)="alternarSeleccionLineaTiempo(evento, $any($event.target).checked)" />
+                      <span [class]="claseSeveridad(evento.severity)">{{ etiquetaSeveridad(evento.severity) }}</span>
+                      <span class="category">{{ etiquetaCategoria(evento.category) }}</span>
+                    </div>
+                    <time>{{ evento.occurredAt | date:'short' }}</time>
+                  </header>
+
+                  <div class="timeline-content">
+                    <div>
+                      <strong>{{ contextoPrincipal(evento) }}</strong>
+                      <h3>{{ evento.title }}</h3>
+                      <p>{{ evento.description || 'Evento registrado por el sistema.' }}</p>
+                    </div>
+
+                    @if (evento.dataJson || evento.auditLogId) {
+                      <button type="button" class="ghost" (click)="abrirDetalleLineaTiempo(evento)">Ver datos</button>
+                    }
+                  </div>
+
+                  <div class="context-grid">
+                    @if (evento.branchName) {
+                      <span>{{ evento.branchName }}</span>
+                    }
+                    @if (evento.staffDisplayName) {
+                      <span>{{ evento.staffDisplayName }}</span>
+                    }
+                    @if (evento.counterName) {
+                      <span>{{ evento.counterName }}</span>
+                    }
+                    @if (evento.queueName) {
+                      <span>{{ evento.queueName }}</span>
+                    }
+                    @if (evento.serviceName) {
+                      <span>{{ evento.serviceName }}</span>
+                    }
+                    @if (evento.deviceCode) {
+                      <span>{{ evento.deviceCode }}</span>
+                    }
+                  </div>
+                </article>
+              </li>
+            }
+          </ol>
+        }
+
+        <footer class="pagination">
+          @if (cargandoLineaTiempo()) {
+            <span>Cargando...</span>
+          } @else {
+            <span>Pagina {{ paginaLineaTiempo() }} de {{ totalPaginasLineaTiempo() || 1 }}</span>
+          }
+          <div>
+            <button type="button" class="ghost" [disabled]="paginaLineaTiempo() <= 1" (click)="paginaAnteriorLineaTiempo()">Anterior</button>
+            <button type="button" class="ghost" [disabled]="paginaLineaTiempo() >= totalPaginasLineaTiempo()" (click)="paginaSiguienteLineaTiempo()">Siguiente</button>
+          </div>
+        </footer>
+      </section>
+    </section>
+  }
+
+  @if (vistaActiva() === 'BITACORA') {
+    <section class="workspace-grid">
+      <aside class="panel filter-panel">
+        <header>
+          <div>
+            <p>Filtros</p>
+            <h2>Bitacora tecnica</h2>
+          </div>
+          <div class="quick-range">
+            <button type="button" class="ghost" (click)="aplicarRangoRapidoBitacora('HOY')">Hoy</button>
+            <button type="button" class="ghost" (click)="aplicarRangoRapidoBitacora('24H')">24h</button>
+            <button type="button" class="ghost" (click)="aplicarRangoRapidoBitacora('7D')">7 dias</button>
+          </div>
+        </header>
+
+        <form [formGroup]="filtrosForm" (ngSubmit)="buscar()" class="filters">
+          <div class="field">
+            <span>Sede</span>
+            <app-select-buscador
+              formControlName="branchId"
+              [options]="sucursales()"
+              placeholder="Todas"
+              searchPlaceholder="Buscar sede..."
+              emptyText="Sin sedes"
+              [loading]="cargandoOpciones()"
+              [searchMode]="true" />
+          </div>
+
+          <div class="field">
+            <span>Funcionario</span>
+            <app-select-buscador
+              formControlName="staffId"
+              [options]="funcionariosBitacora()"
+              placeholder="Todos"
+              searchPlaceholder="Buscar funcionario..."
+              emptyText="Sin funcionarios"
+              [loading]="cargandoOpciones()"
+              [searchMode]="true" />
+          </div>
+
+          <label>
+            <span>Codigo de ticket</span>
+            <input type="text" formControlName="ticketCode" placeholder="Ej: A-001" />
+          </label>
+
+          <label>
+            <span>Codigo de dispositivo</span>
+            <input type="text" formControlName="deviceCode" placeholder="Ej: DISPLAY-DEMO-01" />
+          </label>
+
+          <label>
+            <span>Desde</span>
+            <input type="datetime-local" formControlName="occurredFrom" />
+          </label>
+
+          <label>
+            <span>Hasta</span>
+            <input type="datetime-local" formControlName="occurredTo" />
+          </label>
+
+          <label class="search-field">
+            <span>Buscar</span>
+            <input type="search" formControlName="search" placeholder="Accion, entidad, usuario..." />
+          </label>
+
+          <details class="advanced-filters">
+            <summary>Filtros tecnicos avanzados</summary>
+            <div>
+              <label>
+                <span>Entidad</span>
+                <input type="text" formControlName="entityName" />
+              </label>
+
+              <label>
+                <span>ID entidad</span>
+                <input type="text" formControlName="entityId" />
+              </label>
+
+              <label>
+                <span>Accion</span>
+                <input type="text" formControlName="actionName" />
+              </label>
+            </div>
+          </details>
+
+          <div class="actions">
+            <button type="submit" class="primary" [disabled]="cargandoOpciones() || cargando()">Buscar</button>
+            <button type="button" class="ghost" (click)="limpiar()" [disabled]="cargando()">Limpiar</button>
+          </div>
+        </form>
+      </aside>
+
+      <section class="panel">
+        <header>
+          <div>
+            <p>AuditLog</p>
+            <h2>Registros tecnicos</h2>
+          </div>
+          <div class="bulk-actions">
+            <label class="check-inline">
+              <input
+                type="checkbox"
+                [checked]="todosBitacoraSeleccionados()"
+                [disabled]="cargando() || registros().length === 0"
+                (change)="alternarSeleccionPaginaBitacora($any($event.target).checked)" />
+              <span>Pagina</span>
+            </label>
+            <strong>{{ totalCount() }} registros</strong>
+            @if (totalSeleccionBitacora() > 0) {
+              <span class="selection-count">{{ totalSeleccionBitacora() }} seleccionados</span>
+              <button type="button" class="secondary" (click)="exportarBitacoraSeleccionada()">Exportar seleccion</button>
+              <button type="button" class="ghost" (click)="limpiarSeleccionBitacora()">Quitar seleccion</button>
+            }
+          </div>
+        </header>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="select-col">
+                  <input
+                    type="checkbox"
+                    aria-label="Seleccionar registros de auditoria de la pagina"
+                    [checked]="todosBitacoraSeleccionados()"
+                    [disabled]="cargando() || registros().length === 0"
+                    (change)="alternarSeleccionPaginaBitacora($any($event.target).checked)" />
+                </th>
+                <th>Fecha</th>
+                <th>Sede</th>
+                <th>Accion</th>
+                <th>Entidad</th>
+                <th>Funcionario</th>
+                <th class="actions-col">Detalle</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (!cargando() && registros().length === 0) {
+                <tr>
+                  <td colspan="7" class="empty">
+                    <div class="empty-state empty-state--table">
+                      <strong>Sin eventos</strong>
+                      <span>No hay registros de auditoria que coincidan con los filtros.</span>
+                      <div class="empty-actions">
+                        <button type="button" class="ghost" (click)="aplicarRangoRapidoBitacora('24H')">Ver ultimas 24h</button>
+                        <button type="button" class="secondary" (click)="limpiar()">Limpiar filtros</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+
+              @for (registro of registros(); track registro.auditLogId) {
+                <tr [class.row-selected]="estaSeleccionadoBitacora(registro)">
+                  <td class="select-col" data-label="Seleccion">
+                    <input
+                      type="checkbox"
+                      aria-label="Seleccionar registro de auditoria"
+                      [checked]="estaSeleccionadoBitacora(registro)"
+                      (change)="alternarSeleccionBitacora(registro, $any($event.target).checked)" />
+                  </td>
+                  <td data-label="Fecha">{{ registro.occurredAt | date:'short' }}</td>
+                  <td data-label="Sede">{{ registro.branchName || '-' }}</td>
+                  <td data-label="Accion"><span class="badge">{{ registro.actionName }}</span></td>
+                  <td data-label="Entidad">
+                    <strong>{{ registro.entityName }}</strong>
+                    @if (registro.entityId) {
+                      <small>{{ registro.entityId }}</small>
+                    }
+                  </td>
+                  <td data-label="Funcionario">{{ registro.staffDisplayName || '-' }}</td>
+                  <td class="row-actions" data-label="Detalle">
+                    <button type="button" class="ghost" [disabled]="cargandoDetalle()" (click)="abrirDetalle(registro)">
+                      Ver detalle
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <footer class="pagination">
+          @if (cargando()) {
+            <span>Cargando...</span>
+          } @else {
+            <span>Pagina {{ pagina() }} de {{ totalPages() || 1 }}</span>
+          }
+          <div>
+            <button type="button" class="ghost" [disabled]="pagina() <= 1" (click)="paginaAnterior()">Anterior</button>
+            <button type="button" class="ghost" [disabled]="pagina() >= totalPages()" (click)="paginaSiguiente()">Siguiente</button>
+          </div>
+        </footer>
+      </section>
+    </section>
+  }
+
+  @if (detalleLineaTiempo(); as evento) {
+    <div class="modal-backdrop" role="presentation">
+      <section class="modal" role="dialog" aria-modal="true">
+        <header>
+          <div>
+            <p>{{ etiquetaCategoria(evento.category) }}</p>
+            <h2>{{ evento.title }}</h2>
+          </div>
+          <button type="button" class="icon-close" aria-label="Cerrar" (click)="cerrarDetalleLineaTiempo()">x</button>
+        </header>
+
+        <dl class="detail-grid">
+          <div>
+            <dt>Fecha</dt>
+            <dd>{{ evento.occurredAt | date:'short' }}</dd>
+          </div>
+          <div>
+            <dt>Sede</dt>
+            <dd>{{ evento.branchName || '-' }}</dd>
+          </div>
+          <div>
+            <dt>Funcionario</dt>
+            <dd>{{ evento.staffDisplayName || '-' }}</dd>
+          </div>
+          <div>
+            <dt>Referencia</dt>
+            <dd>{{ contextoPrincipal(evento) }}</dd>
+          </div>
+        </dl>
+
+        <section class="json-block">
+          <p>Datos tecnicos</p>
+          <pre>{{ dataJsonLineaTiempo(evento) }}</pre>
+        </section>
+      </section>
+    </div>
+  }
+
+  @if (detalle(); as log) {
+    <div class="modal-backdrop" role="presentation">
+      <section class="modal" role="dialog" aria-modal="true">
+        <header>
+          <div>
+            <p>Auditoria #{{ log.auditLogId }}</p>
+            <h2>{{ log.actionName }} {{ log.entityName }}</h2>
+          </div>
+          <button type="button" class="icon-close" aria-label="Cerrar" (click)="cerrarDetalle()">x</button>
+        </header>
+
+        <dl class="detail-grid">
+          <div>
+            <dt>Fecha</dt>
+            <dd>{{ log.occurredAt | date:'short' }}</dd>
+          </div>
+          <div>
+            <dt>Sede</dt>
+            <dd>{{ log.branchName || '-' }}</dd>
+          </div>
+          <div>
+            <dt>Funcionario</dt>
+            <dd>{{ log.staffDisplayName || '-' }}</dd>
+          </div>
+          <div>
+            <dt>ID entidad</dt>
+            <dd>{{ log.entityId || '-' }}</dd>
+          </div>
+        </dl>
+
+        <section class="json-block">
+          <p>Datos</p>
+          <pre>{{ dataJsonFormateado(log) }}</pre>
+        </section>
+      </section>
+    </div>
+  }
+</section>

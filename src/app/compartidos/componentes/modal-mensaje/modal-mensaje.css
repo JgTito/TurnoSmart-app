@@ -1,0 +1,224 @@
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: rgba(15, 23, 42, 0.46);
+  padding: 1rem;
+}
+
+.modal {
+  width: min(480px, 100%);
+  overflow: hidden;
+  border: 1px solid #d9e5ea;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #172033;
+  box-shadow: 0 24px 70px rgba(23, 32, 51, 0.24);
+}
+
+.modal header,
+.modal footer {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1rem;
+}
+
+.modal header {
+  border-bottom: 1px solid #e1e9ef;
+}
+
+.modal header > div:last-of-type {
+  min-width: 0;
+  flex: 1;
+}
+
+.modal header p {
+  margin: 0;
+  color: #2563eb;
+  font-family: "Fira Code", "Fira Sans", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 950;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.modal h2,
+.modal-body p {
+  margin: 0;
+}
+
+.modal h2 {
+  color: #172033;
+  font-family: "Fira Code", "Fira Sans", sans-serif;
+  font-size: 1.15rem;
+  font-weight: 950;
+  line-height: 1.25;
+}
+
+.modal-icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-family: "Fira Code", "Fira Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 950;
+}
+
+.modal--success .modal-icon {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.modal--warning .modal-icon {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.modal--danger .modal-icon {
+  border-color: #fecaca;
+  background: #fff7f7;
+  color: #b91c1c;
+}
+
+.modal--success header p {
+  color: #166534;
+}
+
+.modal--warning header p {
+  color: #9a3412;
+}
+
+.modal--danger header p {
+  color: #b91c1c;
+}
+
+.modal-close {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 950;
+}
+
+.modal-close:hover,
+.modal-close:focus-visible {
+  border-color: #d5e0e7;
+  background: #f8fbfc;
+  color: #172033;
+  outline: none;
+}
+
+.modal-body {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  color: #526376;
+  font-weight: 720;
+  line-height: 1.45;
+}
+
+.modal-body ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fff7f7;
+  color: #991b1b;
+  font-weight: 800;
+  padding: 0.75rem 0.9rem 0.75rem 1.6rem;
+}
+
+.modal footer {
+  justify-content: flex-end;
+  border-top: 1px solid #e1e9ef;
+  background: #f8fbfc;
+}
+
+.button {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 950;
+  padding: 0.65rem 0.9rem;
+}
+
+.button:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.18);
+  outline-offset: 2px;
+}
+
+.button--ghost {
+  border: 1px solid #d5e0e7;
+  background: #ffffff;
+  color: #334155;
+}
+
+.button--ghost:hover {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.button--primary {
+  border: 0;
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 12px 26px rgba(37, 99, 235, 0.18);
+}
+
+.button--primary:hover {
+  background: #1d4ed8;
+}
+
+.button--danger {
+  border: 1px solid #fecaca;
+  background: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 12px 26px rgba(220, 38, 38, 0.16);
+}
+
+.button--danger:hover {
+  border-color: #fca5a5;
+  background: #b91c1c;
+}
+
+@media (max-width: 520px) {
+  .modal header,
+  .modal footer {
+    align-items: stretch;
+  }
+
+  .modal header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .modal footer {
+    display: grid;
+  }
+
+  .button {
+    width: 100%;
+  }
+}

@@ -1,0 +1,134 @@
+<main class="home-page">
+  <section class="home-hero" aria-labelledby="home-title">
+    <div class="hero-copy">
+      <p class="eyebrow">Inicio operativo</p>
+      <h1 id="home-title">{{ saludo() }}, {{ nombreCorto() }}</h1>
+      <p>
+        Revisa tu contexto de trabajo y entra rapido al modulo que corresponde para operar TurnoSmart.
+      </p>
+    </div>
+
+    <aside class="session-card" aria-label="Resumen de sesion">
+      <span class="status-pill">Sesion activa</span>
+      <dl>
+        <div>
+          <dt>Usuario</dt>
+          <dd>{{ usuario()?.email }}</dd>
+        </div>
+        <div>
+          <dt>Rol</dt>
+          <dd>{{ resumenRoles() }}</dd>
+        </div>
+        <div>
+          <dt>Actualizado</dt>
+          <dd>{{ actualizacion() }}</dd>
+        </div>
+      </dl>
+    </aside>
+  </section>
+
+  <section class="insight-grid" aria-label="Contexto operativo">
+    @for (item of contextoSesion(); track item.etiqueta) {
+      <article class="insight-card">
+        <span>{{ item.etiqueta }}</span>
+        <strong>{{ item.valor }}</strong>
+        <p>{{ item.detalle }}</p>
+      </article>
+    }
+  </section>
+
+  <section class="workbench-grid">
+    <article class="next-action" aria-labelledby="next-action-title">
+      <div>
+        <p class="eyebrow">Siguiente accion</p>
+        <h2 id="next-action-title">{{ focoPrincipal()?.titulo ?? 'Sin accesos disponibles' }}</h2>
+        <p>
+          {{ focoPrincipal()?.descripcion ?? 'Tu usuario no tiene modulos habilitados para operar desde este panel.' }}
+        </p>
+      </div>
+
+      @if (focoPrincipal()) {
+        <a class="primary-action" [routerLink]="focoPrincipal()!.ruta">
+          {{ focoPrincipal()!.etiqueta }}
+        </a>
+      }
+    </article>
+
+    <article class="assignment-card" aria-labelledby="assignment-title">
+      <span class="status-dot" aria-hidden="true"></span>
+      <div>
+        <h2 id="assignment-title">Estado operativo</h2>
+        <p>{{ estadoAsignacion() }}</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="quick-access" aria-labelledby="quick-access-title">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Accesos rapidos</p>
+        <h2 id="quick-access-title">Modulos disponibles</h2>
+      </div>
+      <span>{{ accesosRapidos().length }} accesos</span>
+    </div>
+
+    @if (accesosRapidos().length > 0) {
+      <div class="access-grid">
+        @for (acceso of accesosRapidos(); track acceso.ruta) {
+          <a class="access-card" [class.access-card--primary]="acceso.tipo === 'primary'" [routerLink]="acceso.ruta">
+            <span class="card-icon" aria-hidden="true">
+              @switch (acceso.ruta) {
+                @case ('/operacion/atencion') {
+                  <svg viewBox="0 0 24 24">
+                    <path d="M4 7h16M4 12h10M4 17h8" />
+                    <path d="M17 14l3 3-3 3" />
+                  </svg>
+                }
+                @case ('/operacion/tickets') {
+                  <svg viewBox="0 0 24 24">
+                    <path d="M5 5h14v14H5z" />
+                    <path d="M8 9h8M8 13h8M8 17h5" />
+                  </svg>
+                }
+                @case ('/operacion/dashboard') {
+                  <svg viewBox="0 0 24 24">
+                    <path d="M4 19V5" />
+                    <path d="M8 17V9M13 17V7M18 17v-5" />
+                  </svg>
+                }
+                @case ('/operacion/filas') {
+                  <svg viewBox="0 0 24 24">
+                    <path d="M6 7h12M6 12h12M6 17h12" />
+                    <path d="M3 7h.01M3 12h.01M3 17h.01" />
+                  </svg>
+                }
+                @case ('/operacion/observabilidad') {
+                  <svg viewBox="0 0 24 24">
+                    <path d="M4 12a8 8 0 1 0 16 0" />
+                    <path d="M12 4v8l4 2" />
+                  </svg>
+                }
+                @default {
+                  <svg viewBox="0 0 24 24">
+                    <path d="M4 6h16v12H4z" />
+                    <path d="M8 10h8M8 14h5" />
+                  </svg>
+                }
+              }
+            </span>
+            <span>
+              <strong>{{ acceso.titulo }}</strong>
+              <small>{{ acceso.descripcion }}</small>
+            </span>
+            <em>{{ acceso.etiqueta }}</em>
+          </a>
+        }
+      </div>
+    } @else {
+      <div class="empty-state">
+        <strong>Sin modulos habilitados</strong>
+        <span>Solicita a un administrador que revise tus roles, sedes y filas asignadas.</span>
+      </div>
+    }
+  </section>
+</main>

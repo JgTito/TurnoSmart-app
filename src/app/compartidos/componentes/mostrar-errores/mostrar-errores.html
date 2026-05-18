@@ -1,0 +1,7 @@
+@if (errores().length > 0) {
+  <div class="errors" role="alert">
+    @for (error of errores(); track error) {
+      <p>{{ error }}</p>
+    }
+  </div>
+}

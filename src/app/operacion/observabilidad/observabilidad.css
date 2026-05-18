@@ -1,0 +1,421 @@
+:host {
+  display: block;
+}
+
+.observability {
+  display: grid;
+  gap: 1rem;
+}
+
+.page-header,
+.panel,
+.status-card,
+.kpi-card,
+.technical-health {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+}
+
+.page-header,
+.panel,
+.status-card,
+.kpi-card,
+.technical-health {
+  padding: 1.25rem;
+}
+
+.page-header p,
+.panel header p,
+.status-card p,
+.kpi-card p,
+.technical-health p {
+  margin: 0 0 0.35rem;
+  color: #0f766e;
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+  letter-spacing: 0;
+}
+
+h2 {
+  color: #0f172a;
+  font-size: 1.1rem;
+}
+
+.page-header span {
+  display: block;
+  margin-top: 0.45rem;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.message {
+  border: 1px solid #99f6e4;
+  border-radius: 8px;
+  background: #ccfbf1;
+  color: #0f766e;
+  font-weight: 900;
+  padding: 0.85rem 1rem;
+}
+
+.technical-health {
+  display: grid;
+  gap: 1rem;
+}
+
+.technical-health > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.technical-health > header span {
+  display: block;
+  color: #64748b;
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+.health-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.health-grid article {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 0.85rem;
+}
+
+.health-grid article div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.health-grid article div > span {
+  color: #0f766e;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.health-grid strong {
+  color: #0f172a;
+}
+
+.health-grid small {
+  color: #64748b;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.85rem;
+}
+
+label {
+  display: grid;
+  gap: 0.4rem;
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+input,
+select {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  outline: none;
+  padding: 0.62rem 0.75rem;
+}
+
+input:focus,
+select:focus {
+  border-color: #0f766e;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.14);
+}
+
+.actions {
+  display: flex;
+  align-items: end;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+button {
+  min-height: 40px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 900;
+  padding: 0.55rem 0.85rem;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.secondary,
+.ghost {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+.status-card {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.4fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  border-left: 4px solid #0f766e;
+}
+
+.status-card h2 {
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+}
+
+.status-card span {
+  color: #64748b;
+  font-weight: 800;
+}
+
+.status-card dl,
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.status-card dl {
+  margin: 0;
+}
+
+.status-card dl div {
+  min-height: 74px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 0.75rem;
+}
+
+.status-card--warning {
+  border-left-color: #f59e0b;
+}
+
+.status-card--critical {
+  border-left-color: #dc2626;
+}
+
+.kpi-card {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.kpi-card strong {
+  color: #0f172a;
+  font-size: 1.85rem;
+  line-height: 1;
+}
+
+.kpi-card span {
+  color: #64748b;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.monitor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.panel {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.panel header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.panel header strong {
+  color: #64748b;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.list-stack,
+.event-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.list-item,
+.event-list article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 0.8rem;
+}
+
+.list-item div,
+.event-list article div {
+  min-width: 0;
+}
+
+.list-item strong,
+.event-list strong {
+  display: block;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.list-item span,
+.event-list p,
+.event-list small {
+  color: #64748b;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.event-list article {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.event-list p {
+  margin-top: 0.2rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.85rem 0.75rem;
+  text-align: left;
+  vertical-align: middle;
+}
+
+th {
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+td {
+  color: #0f172a;
+  font-size: 0.9rem;
+}
+
+td small {
+  display: block;
+  color: #64748b;
+  margin-top: 0.2rem;
+}
+
+dt {
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+dd {
+  margin: 0.3rem 0 0;
+  color: #0f172a;
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 900;
+  padding: 0.25rem 0.55rem;
+  white-space: nowrap;
+}
+
+.badge--ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge--warning {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.badge--danger {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+@media (max-width: 1080px) {
+  .status-card,
+  .monitor-grid,
+  .health-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .panel header,
+  .technical-health > header,
+  .health-grid article,
+  .actions,
+  .list-item {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .actions button {
+    width: 100%;
+  }
+}

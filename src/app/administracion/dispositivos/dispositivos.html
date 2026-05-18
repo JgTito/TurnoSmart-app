@@ -1,0 +1,397 @@
+<section class="devices">
+  <header class="page-header">
+    <div>
+      <p>Administracion</p>
+      <h1>Dispositivos</h1>
+      <span>Supervisa totems y pantallas publicas, provisiona instalaciones y rota secretos de acceso.</span>
+    </div>
+    <div class="header-actions">
+      <span class="summary-chip">{{ totalCount() }} dispositivos</span>
+      <span [class]="claseRealtime()">{{ estadoRealtime() }}</span>
+      @if (totalSeleccionados() > 0) {
+        <span class="summary-chip summary-chip--selection">{{ totalSeleccionados() }} seleccionados</span>
+        <button type="button" class="secondary" (click)="copiarSeleccion()">Copiar inventario</button>
+        <button type="button" class="secondary" (click)="exportarSeleccionCsv()">Exportar seleccion</button>
+        <button type="button" class="ghost" (click)="limpiarSeleccion()">Quitar seleccion</button>
+      }
+      <button type="button" class="primary" (click)="abrirProvisionamiento()">Provisionar</button>
+    </div>
+  </header>
+
+  <app-mostrar-errores [errores]="errores()" />
+
+  @if (mensaje()) {
+    <div class="message" role="status">{{ mensaje() }}</div>
+  }
+
+  <form [formGroup]="filtrosForm" (ngSubmit)="buscar()" class="filters">
+    <label>
+      <span>Sede</span>
+      <select formControlName="branchId" [disabled]="cargandoOpciones()">
+        <option value="">Todas</option>
+        @for (sucursal of sucursales(); track sucursal.value) {
+          <option [value]="sucursal.value">{{ sucursal.label }}</option>
+        }
+      </select>
+    </label>
+
+    <label>
+      <span>Tipo</span>
+      <select formControlName="deviceType">
+        <option value="">Todos</option>
+        <option value="TOTEM">Totems</option>
+        <option value="PUBLIC_DISPLAY">Pantallas</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Conexion</span>
+      <select formControlName="connectivityStatus">
+        <option value="">Todas</option>
+        <option value="ONLINE">Online</option>
+        <option value="OFFLINE">Offline</option>
+        <option value="WITHOUT_HEARTBEAT">Sin heartbeat</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Activo</span>
+      <select formControlName="isActive">
+        <option value="">Todos</option>
+        <option value="true">Activos</option>
+        <option value="false">Inactivos</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Umbral offline</span>
+      <input type="number" min="5" max="1440" formControlName="offlineMinutes" />
+    </label>
+
+    <label>
+      <span>Buscar</span>
+      <input type="search" formControlName="search" placeholder="Codigo, nombre o ubicacion" />
+    </label>
+
+    <div class="actions">
+      <button type="submit" class="secondary">Buscar</button>
+      <button type="button" class="ghost" (click)="limpiar()">Limpiar</button>
+    </div>
+  </form>
+
+  <section class="panel">
+    <header>
+      <div>
+        <p>Estado operativo</p>
+        <h2>Inventario de dispositivos</h2>
+      </div>
+      <strong>{{ totalCount() }} registros</strong>
+    </header>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="select-col">
+              <input
+                type="checkbox"
+                aria-label="Seleccionar dispositivos de la pagina"
+                [checked]="todosPaginaSeleccionados()"
+                [disabled]="cargando() || dispositivos().length === 0"
+                (change)="alternarSeleccionPagina($any($event.target).checked)" />
+            </th>
+            <th>Dispositivo</th>
+            <th>Sede</th>
+            <th>Conexion</th>
+            <th>Heartbeat</th>
+            <th>Secreto</th>
+            <th>Estado</th>
+            <th class="actions-col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (!cargando() && dispositivos().length === 0) {
+            <tr>
+              <td colspan="8" class="empty">
+                <div class="empty-state">
+                  <strong>Sin dispositivos</strong>
+                  <span>No hay equipos que coincidan con los filtros actuales. Limpia filtros o provisiona un equipo nuevo.</span>
+                  <button type="button" class="primary" (click)="abrirProvisionamiento()">Provisionar dispositivo</button>
+                </div>
+              </td>
+            </tr>
+          }
+
+          @for (dispositivo of dispositivos(); track trackDispositivo($index, dispositivo)) {
+            <tr [class.row-selected]="estaSeleccionado(dispositivo)">
+              <td class="select-col" data-label="Seleccion">
+                <input
+                  type="checkbox"
+                  aria-label="Seleccionar dispositivo"
+                  [checked]="estaSeleccionado(dispositivo)"
+                  (change)="alternarSeleccion(dispositivo, $any($event.target).checked)" />
+              </td>
+              <td data-label="Dispositivo">
+                <strong>{{ dispositivo.name }}</strong>
+                <small>{{ tipoDispositivo(dispositivo.deviceType) }} / {{ dispositivo.code }}</small>
+                @if (dispositivo.locationDescription) {
+                  <small>{{ dispositivo.locationDescription }}</small>
+                }
+              </td>
+              <td data-label="Sede">
+                <strong>{{ dispositivo.branchName }}</strong>
+                <small>Sede operativa asignada</small>
+              </td>
+              <td data-label="Conexion">
+                <span [class]="claseConexion(dispositivo)">
+                  {{ estadoConexion(dispositivo) }}
+                </span>
+              </td>
+              <td data-label="Heartbeat">
+                <strong>{{ formatearUltimoHeartbeat(dispositivo) }}</strong>
+                <small>{{ dispositivo.lastHeartbeatAt ? (dispositivo.lastHeartbeatAt | date:'short') : '-' }}</small>
+              </td>
+              <td data-label="Secreto">
+                <span [class]="dispositivo.hasDeviceSecret ? 'badge badge--ok' : 'badge badge--warning'">
+                  {{ dispositivo.hasDeviceSecret ? 'Configurado' : 'Pendiente' }}
+                </span>
+              </td>
+              <td data-label="Estado">
+                <span [class]="dispositivo.isActive ? 'badge badge--ok' : 'badge'">
+                  {{ dispositivo.isActive ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td class="row-actions" data-label="Acciones">
+                <button type="button" class="secondary" (click)="abrirRotacion(dispositivo)">Regenerar secreto</button>
+                <a
+                  class="secondary link-button"
+                  [routerLink]="rutaAsignacionesDispositivo(dispositivo)"
+                  [queryParams]="parametrosAsignacionesDispositivo(dispositivo)">
+                  {{ textoAsignacionesDispositivo(dispositivo) }}
+                </a>
+                <a
+                  class="ghost link-button"
+                  [routerLink]="rutaFichaDispositivo(dispositivo)">
+                  Editar dispositivo
+                </a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="pagination">
+      @if (cargando()) {
+        <span>Cargando...</span>
+      } @else {
+        <span>Pagina {{ pagina() }} de {{ totalPages() || 1 }}</span>
+      }
+      <div>
+        <button type="button" class="ghost" [disabled]="pagina() <= 1" (click)="paginaAnterior()">Anterior</button>
+        <button type="button" class="ghost" [disabled]="pagina() >= totalPages()" (click)="paginaSiguiente()">Siguiente</button>
+      </div>
+    </footer>
+  </section>
+
+  @if (modalProvisionamientoAbierto()) {
+    <div class="modal-backdrop" role="presentation">
+      <section class="modal" role="dialog" aria-modal="true">
+        <header>
+          <div>
+            <p>Instalacion</p>
+            <h2>Provisionar dispositivo</h2>
+          </div>
+          <button type="button" class="icon-close" aria-label="Cerrar" [disabled]="guardando()" (click)="cerrarProvisionamiento()">x</button>
+        </header>
+
+        <form [formGroup]="provisionamientoForm" (ngSubmit)="provisionar()" class="record-form">
+          <div class="form-grid">
+            <label>
+              <span>Tipo</span>
+              <select formControlName="deviceType">
+                <option value="TOTEM">Totem</option>
+                <option value="PUBLIC_DISPLAY">Pantalla publica</option>
+              </select>
+            </label>
+
+            <label>
+              <span>Sede</span>
+              <select formControlName="branchId">
+                <option value="">Selecciona una sede</option>
+                @for (sucursal of sucursales(); track sucursal.value) {
+                  <option [value]="sucursal.value">{{ sucursal.label }}</option>
+                }
+              </select>
+              @if (control('branchId').touched && control('branchId').hasError('required')) {
+                <small class="error">Selecciona una sede.</small>
+              }
+            </label>
+
+            <label>
+              <span>Codigo</span>
+              <input type="text" formControlName="code" maxlength="40" placeholder="Opcional, se puede generar" />
+            </label>
+
+            <label>
+              <span>Nombre</span>
+              <input type="text" formControlName="name" maxlength="120" />
+              @if (control('name').touched && control('name').hasError('required')) {
+                <small class="error">Campo obligatorio.</small>
+              }
+            </label>
+
+            <label class="wide">
+              <span>Ubicacion</span>
+              <input type="text" formControlName="locationDescription" maxlength="200" />
+            </label>
+
+            <label class="check-row">
+              <input type="checkbox" formControlName="isActive" />
+              <span>Dejar activo para autenticacion inmediata</span>
+            </label>
+          </div>
+
+          <footer>
+            <button type="button" class="ghost" [disabled]="guardando()" (click)="cerrarProvisionamiento()">Cancelar</button>
+            <button type="submit" class="primary" [disabled]="guardando()">
+              {{ guardando() ? 'Provisionando...' : 'Generar paquete' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (dispositivoRotacion(); as dispositivo) {
+    <div class="modal-backdrop" role="presentation">
+      <section class="modal modal--small" role="dialog" aria-modal="true">
+        <header>
+          <div>
+            <p>Seguridad</p>
+            <h2>Regenerar secreto</h2>
+          </div>
+          <button type="button" class="icon-close" aria-label="Cerrar" [disabled]="guardando()" (click)="cerrarRotacion()">x</button>
+        </header>
+
+        <form [formGroup]="rotacionForm" (ngSubmit)="regenerarSecreto()" class="record-form">
+          <div class="warning-box">
+            <strong>{{ dispositivo.name }}</strong>
+            <span>El secreto anterior dejara de servir para autenticar este dispositivo.</span>
+          </div>
+
+          <label>
+            <span>Motivo</span>
+            <textarea formControlName="reason" rows="3" maxlength="300" placeholder="Cambio de equipo, instalacion nueva o rotacion preventiva"></textarea>
+          </label>
+
+          <footer>
+            <button type="button" class="ghost" [disabled]="guardando()" (click)="cerrarRotacion()">Cancelar</button>
+            <button type="submit" class="danger" [disabled]="guardando()">
+              {{ guardando() ? 'Regenerando...' : 'Regenerar secreto' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (paqueteProvisionamiento(); as paquete) {
+    <div class="modal-backdrop" role="presentation">
+      <section class="modal modal--package" role="dialog" aria-modal="true">
+        <header>
+          <div>
+            <p>Paquete de instalacion</p>
+            <h2>{{ paquete.device.name }}</h2>
+          </div>
+          <button type="button" class="icon-close" aria-label="Cerrar" (click)="cerrarPaquete()">x</button>
+        </header>
+
+        <div class="package-body">
+          <section class="install-guide">
+            <div class="qr-card">
+              <img [src]="qrInstalacionDataUri(paquete)" alt="QR de instalacion del dispositivo" />
+              <strong>QR de instalacion</strong>
+              <span>Escanealo desde la pantalla de instalacion o abre la ruta: autollenara codigo y secreto.</span>
+            </div>
+
+            <div class="install-main">
+              <div class="package-grid">
+                <div>
+                  <span>Tipo</span>
+                  <strong>{{ tipoDispositivo(paquete.device.deviceType) }}</strong>
+                </div>
+                <div>
+                  <span>Sede</span>
+                  <strong>{{ paquete.device.branchName }}</strong>
+                </div>
+                <div>
+                  <span>Codigo</span>
+                  <strong>{{ paquete.device.code }}</strong>
+                </div>
+                <div>
+                  <span>Ruta</span>
+                  <strong>{{ urlInstalacion(paquete) }}</strong>
+                </div>
+              </div>
+
+              <label>
+                <span>Secreto de dispositivo</span>
+                <input type="text" readonly [value]="paquete.deviceSecret" />
+              </label>
+
+              <section class="install-steps" aria-label="Pasos de instalacion">
+                <header>
+                  <p>Guia rapida</p>
+                  <h3>Instalar {{ tipoDispositivo(paquete.device.deviceType) }}</h3>
+                </header>
+                <ol>
+                  @for (paso of instruccionesInstalacion(paquete); track $index) {
+                    <li>{{ paso }}</li>
+                  }
+                </ol>
+              </section>
+            </div>
+          </section>
+
+          <section class="next-action-card">
+            <div>
+              <p>Siguiente paso</p>
+              <h3>{{ textoAsignacionesDispositivo(paquete.device) }}</h3>
+              <span>
+                Abre la ficha del dispositivo para terminar datos, seguridad y configuracion operativa.
+              </span>
+            </div>
+            <a
+              class="primary link-button"
+              [routerLink]="rutaFichaDispositivo(paquete.device)">
+              Abrir ficha
+            </a>
+          </section>
+
+          <details class="technical-package">
+            <summary>Ver datos tecnicos del paquete</summary>
+            <pre>{{ crearTextoPaquete(paquete) }}</pre>
+          </details>
+
+          @if (textoCopiado()) {
+            <div class="message" role="status">{{ textoCopiado() }}</div>
+          }
+        </div>
+
+        <footer>
+          <button type="button" class="secondary" (click)="copiarRutaInstalacion(paquete)">Copiar ruta</button>
+          <button type="button" class="secondary" (click)="copiarSecreto(paquete)">Copiar secreto</button>
+          <button type="button" class="secondary" (click)="copiarPaquete(paquete)">Copiar paquete</button>
+          <button type="button" class="secondary" (click)="descargarPaqueteInstalacion(paquete)">Descargar paquete</button>
+          <a
+            class="primary link-button"
+            [routerLink]="rutaFichaDispositivo(paquete.device)">
+            Abrir ficha
+          </a>
+          <button type="button" class="primary" (click)="cerrarPaquete()">Listo</button>
+        </footer>
+      </section>
+    </div>
+  }
+</section>

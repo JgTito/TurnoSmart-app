@@ -1,0 +1,427 @@
+<section class="operation-shell">
+  <section class="operator-strip" aria-label="Resumen del operador">
+    <div class="operator-identity">
+      <span class="eyebrow">Operador conectado</span>
+      <strong>{{ nombreUsuario() }}</strong>
+      <small>{{ rolPrincipal() }}</small>
+    </div>
+
+    <div class="operator-actions">
+      <a routerLink="/cuenta" class="quiet-link">Mi perfil</a>
+      <button type="button" class="button button--ghost" (click)="logoutUsuario()">Cerrar sesion</button>
+    </div>
+  </section>
+
+  <header class="work-header">
+    <div class="work-title">
+      <span class="eyebrow">Operacion de atencion</span>
+      <h1>Consola de ventanilla</h1>
+      <p>Gestiona llamados, pausas y control operativo desde una vista de trabajo clara.</p>
+    </div>
+
+    <div
+      class="work-status"
+      [class.work-status--active]="estadoVentanilla() === 'Ventanilla activa'"
+      [class.work-status--paused]="estadoVentanilla() === 'En pausa'"
+      [class.work-status--closed-admin]="sesionCerradaRemota() && !sesionActual()">
+      <span>{{ estadoVentanilla() }}</span>
+      <strong>{{ descripcionEstadoVentanilla() }}</strong>
+      <small [class]="claseRealtime()">{{ estadoRealtime() }}</small>
+    </div>
+  </header>
+
+  @if (mensaje()) {
+    <div class="message" role="status" aria-live="polite">{{ mensaje() }}</div>
+  }
+
+  <section class="session-summary" aria-label="Datos rapidos de la sesion">
+    <div>
+      <span>Sucursal</span>
+      <strong>{{ sesionActual() ? etiquetaOpcion(sucursales(), sesionActual()?.branchId) : 'Sin seleccionar' }}</strong>
+    </div>
+    <div>
+      <span>Ventanilla</span>
+      <strong>{{ sesionActual() ? etiquetaOpcion(modulosSesion(), sesionActual()?.counterId) : 'Sin abrir' }}</strong>
+    </div>
+    <div>
+      <span>Inicio</span>
+      <strong>{{ sesionActual()?.startedAt ? (sesionActual()?.startedAt | date:'shortTime') : '-' }}</strong>
+    </div>
+    <div>
+      <span>Vigencia</span>
+      <strong>{{ sesionActual() ? 'Abierta' : 'Cerrada' }}</strong>
+    </div>
+    <div>
+      <span>Operacion</span>
+      <strong>{{ estadoOperativoModulo() }}</strong>
+      <small>{{ detalleOperativoModulo() }}</small>
+    </div>
+  </section>
+
+  @if (sesionCerradaRemota() && !sesionActual()) {
+    <section class="operation-alert operation-alert--danger" role="alert">
+      <div>
+        <strong>La sesion local fue cerrada desde supervision</strong>
+        <span>Se limpio la ventanilla local para evitar llamados sobre una sesion inexistente. Abre una nueva ventanilla para continuar.</span>
+      </div>
+      <button type="button" class="button button--secondary" (click)="sesionForm.controls.branchId.markAsTouched()">Abrir otra ventanilla</button>
+    </section>
+  }
+
+  @if (filaLlamadoPausada(); as filaPausada) {
+    <section class="operation-alert operation-alert--warning" role="status" aria-live="polite">
+      <div>
+        <strong>Fila seleccionada pausada</strong>
+        <span>{{ filaPausada.queueName }} esta pausada por {{ filaPausada.pauseReasonName }}. Reanudala desde supervision o selecciona otra fila.</span>
+      </div>
+      @if (filaPausada.pausedAt) {
+        <time>{{ filaPausada.pausedAt | date:'shortTime' }}</time>
+      }
+      @if (puedeAdministrarFilas()) {
+        <a routerLink="/operacion/filas" class="button button--secondary">Control de filas</a>
+      }
+    </section>
+  } @else if (filasSesionPausadas().length > 0) {
+    <section class="operation-alert operation-alert--info" role="status" aria-live="polite">
+      <div>
+        <strong>Hay filas asignadas pausadas</strong>
+        <span>La ventanilla puede operar otras filas, pero estas no deberian recibir nuevos llamados.</span>
+      </div>
+      <div class="paused-queue-list">
+        @for (fila of filasSesionPausadas(); track fila.branchId + '-' + fila.queueId) {
+          <span>{{ fila.queueName }}</span>
+        }
+      </div>
+      @if (puedeAdministrarFilas()) {
+        <a routerLink="/operacion/filas" class="button button--secondary">Control de filas</a>
+      }
+    </section>
+  }
+
+  <section class="workspace-grid">
+    <aside class="side-column" aria-label="Configuracion de ventanilla">
+      <article class="panel">
+        <header class="panel-header">
+          <div>
+            <span class="eyebrow">Ventanilla</span>
+            <h2>{{ sesionAbierta() ? 'Sesion en curso' : 'Abrir atencion' }}</h2>
+          </div>
+          <span class="badge" [class.badge--success]="sesionAbierta()" [class.badge--muted]="!sesionAbierta()">
+            {{ sesionAbierta() ? 'Abierta' : 'Cerrada' }}
+          </span>
+        </header>
+
+        <div class="module-state" aria-live="polite">
+          <span>{{ estadoOperativoModulo() }}</span>
+          <strong>{{ detalleOperativoModulo() }}</strong>
+        </div>
+
+        <form [formGroup]="sesionForm" class="session-form" (ngSubmit)="abrirSesion()">
+          <label>
+            <span>Sucursal</span>
+            <select formControlName="branchId" [disabled]="sesionAbierta()">
+              <option value="">Selecciona una sucursal</option>
+              @for (sucursal of sucursales(); track sucursal.value) {
+                <option [value]="sucursal.value">{{ sucursal.label }}</option>
+              }
+            </select>
+            @if (sesionControl('branchId').touched && sesionControl('branchId').hasError('required')) {
+              <small class="error">Selecciona una sucursal.</small>
+            }
+          </label>
+
+          <label>
+            <span>Ventanilla</span>
+            <select formControlName="counterId" [disabled]="sesionAbierta()">
+              <option value="">Selecciona una ventanilla</option>
+              @for (modulo of modulosSesion(); track modulo.value) {
+                <option [value]="modulo.value">{{ modulo.label }}</option>
+              }
+            </select>
+            @if (sesionControl('counterId').touched && sesionControl('counterId').hasError('required')) {
+              <small class="error">Selecciona una ventanilla.</small>
+            }
+          </label>
+
+          @if (!sesionAbierta()) {
+            <button type="submit" class="button button--primary" [disabled]="ejecutando() || cargando()">
+              {{ cargando() ? 'Cargando...' : 'Abrir ventanilla' }}
+            </button>
+          } @else {
+            <button type="button" class="button button--danger-subtle" [disabled]="ejecutando()" (click)="cerrarSesion()">
+              Cerrar ventanilla
+            </button>
+          }
+        </form>
+      </article>
+
+      <article class="panel">
+        <header class="panel-header">
+          <div>
+            <span class="eyebrow">Pausa</span>
+            <h2>Estado de atencion</h2>
+          </div>
+          <span class="badge" [class.badge--warning]="ventanillaPausada()" [class.badge--success]="sesionAbierta() && !ventanillaPausada()">
+            {{ ventanillaPausada() ? 'Pausada' : (sesionAbierta() ? 'Activa' : 'Inactiva') }}
+          </span>
+        </header>
+
+        <form [formGroup]="pausaSesionForm" class="pause-form" (ngSubmit)="pausarSesion()">
+          <label>
+            <span>Motivo de pausa</span>
+            <select formControlName="pauseReasonId" [disabled]="!sesionAbierta() || ventanillaPausada()">
+              <option value="">Selecciona un motivo</option>
+              @for (motivo of motivosPausaSesion(); track motivo.value) {
+                <option [value]="motivo.value">{{ motivo.label }}</option>
+              }
+            </select>
+            @if (pausaControl('pauseReasonId').touched && pausaControl('pauseReasonId').hasError('required')) {
+              <small class="error">Selecciona un motivo.</small>
+            }
+          </label>
+
+          <label>
+            <span>Notas internas</span>
+            <textarea formControlName="notes" rows="3" [disabled]="!sesionAbierta() || ventanillaPausada()" placeholder="Detalle breve para supervision"></textarea>
+          </label>
+
+          <div class="button-row">
+            <button type="submit" class="button button--secondary" [disabled]="!sesionAbierta() || ventanillaPausada() || ejecutando()">
+              Pausar ventanilla
+            </button>
+            <button type="button" class="button button--success-subtle" [disabled]="!sesionAbierta() || !ventanillaPausada() || ejecutando()" (click)="reanudarSesion()">
+              Reanudar atencion
+            </button>
+          </div>
+        </form>
+      </article>
+    </aside>
+
+    <article class="panel attention-panel" aria-label="Operacion de tickets">
+      <header class="panel-header attention-header">
+        <div>
+          <span class="eyebrow">Atencion</span>
+          <h2>Ticket actual</h2>
+        </div>
+        <div class="state-stack">
+          <span class="badge" [class.badge--success]="ticketActual()" [class.badge--muted]="!ticketActual()">
+            {{ ticketActual() ? 'Ticket llamado' : 'Sin ticket' }}
+          </span>
+          <small>{{ estadoOperativoModulo() }}</small>
+        </div>
+      </header>
+
+      <form [formGroup]="llamadaForm" class="call-toolbar" (ngSubmit)="llamarSiguiente()">
+        <label>
+          <span>Fila de atencion</span>
+          <select formControlName="queueId" [disabled]="!sesionAbierta() || ventanillaPausada()">
+            <option value="">Todas las filas asignadas</option>
+            @for (fila of filasSesion(); track fila.value) {
+              <option [value]="fila.value">{{ fila.label }}</option>
+            }
+          </select>
+        </label>
+
+        <button type="submit" class="button button--call" [disabled]="!puedeLlamarSiguiente()">
+          {{ ejecutando() ? 'Procesando...' : 'Llamar siguiente' }}
+        </button>
+
+        @if (filaLlamadoPausada(); as filaPausada) {
+          <p class="queue-pause-inline" role="status">
+            {{ filaPausada.queueName }} pausada: {{ filaPausada.pauseReasonName }}.
+          </p>
+        }
+      </form>
+
+      @if (ultimoTicket(); as ticket) {
+        @if (ticket.hasTicket) {
+          <section class="ticket-stage" aria-live="polite">
+            <div class="ticket-number">
+              <span>{{ ticket.queueName }}</span>
+              <strong>{{ ticket.issuedCode }}</strong>
+              <small>{{ ticket.serviceName }}</small>
+            </div>
+
+            <dl class="ticket-data">
+              <div>
+                <dt>Ventanilla</dt>
+                <dd>{{ ticket.counterName }}</dd>
+              </div>
+              <div>
+                <dt>Intento</dt>
+                <dd>{{ ticket.callAttempt || 1 }}</dd>
+              </div>
+              <div>
+                <dt>Hora de llamado</dt>
+                <dd>{{ (ticket.calledAt || ticket.firstCalledAt) | date:'shortTime' }}</dd>
+              </div>
+              <div>
+                <dt>Espera</dt>
+                <dd>{{ tiempoEspera(ticket) }}</dd>
+              </div>
+              <div>
+                <dt>Estado operativo</dt>
+                <dd>{{ estadoTicketActual()?.currentStatusName || 'Llamado' }}</dd>
+              </div>
+            </dl>
+
+            <form [formGroup]="accionTicketForm" class="ticket-actions" aria-label="Acciones del ticket actual">
+              <label class="ticket-note">
+                <span>Notas o motivo</span>
+                <textarea formControlName="notes" rows="2" placeholder="Detalle breve para finalizar, ausente, cancelar o derivar"></textarea>
+              </label>
+              <button type="button" class="button button--primary" [disabled]="!puedeOperarTicket() || ticketEnAtencion() || ejecutando()" (click)="iniciarAtencionTicketActual()">
+                Iniciar atencion
+              </button>
+              <button type="button" class="button button--success-subtle" [disabled]="!puedeOperarTicket() || !ticketEnAtencion() || ejecutando()" (click)="completarTicketActual()">
+                Finalizar
+              </button>
+              <button type="button" class="button button--secondary" [disabled]="!puedeRellamar() || ejecutando()" (click)="rellamarTicket()">
+                Volver a llamar
+              </button>
+              <button type="button" class="button button--ghost" [disabled]="!puedeDerivarTicket() || ejecutando()" (click)="abrirDerivacionTicketActual()">
+                Derivar
+              </button>
+              <button type="button" class="button button--danger-subtle" [disabled]="!puedeOperarTicket() || ejecutando()" (click)="marcarAusenteActual()">
+                Ausente
+              </button>
+              <button type="button" class="button button--danger-subtle" [disabled]="!puedeOperarTicket() || ejecutando()" (click)="cancelarTicketActual()">
+                Cancelar
+              </button>
+            </form>
+
+            <section class="ticket-timeline" aria-label="Historial del ticket actual">
+              <header>
+                <div>
+                  <span class="eyebrow">Historial</span>
+                  <h3>Linea de tiempo</h3>
+                </div>
+                <small>
+                  @if (cargandoTimelineTicketActual()) {
+                    Cargando...
+                  } @else {
+                    {{ timelineTicketActual()?.events?.length ?? 0 }} eventos
+                  }
+                </small>
+              </header>
+
+              @if (timelineTicketActual(); as timeline) {
+                <ol class="timeline-list">
+                  @for (evento of timeline.events; track evento.eventType + evento.occurredAt + $index) {
+                    <li>
+                      <time>{{ evento.occurredAt | date:'short' }}</time>
+                      <div>
+                        <strong>{{ evento.title }}</strong>
+                        <span>{{ descripcionEventoTimeline(evento) }}</span>
+                        @if (detalleEventoTimeline(evento); as detalle) {
+                          <small>{{ detalle }}</small>
+                        }
+                      </div>
+                    </li>
+                  }
+                </ol>
+              } @else {
+                <p class="timeline-empty">Aun no hay historial disponible para este ticket.</p>
+              }
+            </section>
+          </section>
+        } @else {
+          <section class="empty-ticket empty-ticket--notice" aria-live="polite">
+            <strong>Sin tickets disponibles</strong>
+            <span>{{ ticket.message || 'No hay tickets en espera para la fila seleccionada.' }}</span>
+          </section>
+        }
+      } @else {
+        <section class="empty-ticket" aria-live="polite">
+          <strong>{{ sesionAbierta() ? 'Lista para llamar' : 'Ventanilla cerrada' }}</strong>
+          <span>{{ sesionAbierta() ? 'Selecciona una fila o llama el siguiente ticket disponible.' : 'Abre una ventanilla para comenzar la atencion.' }}</span>
+        </section>
+      }
+    </article>
+  </section>
+
+  @if (modalAtencion(); as modal) {
+    <app-modal-mensaje
+      [tipo]="modal.tipo"
+      [titulo]="modal.titulo"
+      [mensaje]="modal.mensaje"
+      [detalles]="modal.detalles ?? []"
+      [textoConfirmar]="modal.textoConfirmar ?? 'Aceptar'"
+      [textoCancelar]="modal.textoCancelar ?? 'Cancelar'"
+      [mostrarCancelar]="modal.mostrarCancelar ?? false"
+      (confirmar)="confirmarModalAtencion()"
+      (cancelar)="cancelarModalAtencion()"
+      (cerrar)="cerrarModalAtencion()" />
+  }
+
+  @if (modalDerivacionAbierto()) {
+    <div class="transfer-backdrop" role="presentation" (click)="cerrarModalDerivacion()">
+      <section
+        class="transfer-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="derivar-ticket-titulo"
+        (click)="$event.stopPropagation()">
+        <header>
+          <div>
+            <span class="eyebrow">Derivacion</span>
+            <h2 id="derivar-ticket-titulo">Derivar ticket actual</h2>
+          </div>
+          <button type="button" class="modal-close" aria-label="Cerrar derivacion" [disabled]="ejecutando()" (click)="cerrarModalDerivacion()">x</button>
+        </header>
+
+        <form [formGroup]="derivacionForm" (ngSubmit)="transferirTicketActual()">
+          @if (ticketActual(); as ticket) {
+            <div class="transfer-summary">
+              <div>
+                <span>Ticket</span>
+                <strong>{{ ticket.issuedCode }}</strong>
+              </div>
+              <div>
+                <span>Origen</span>
+                <strong>{{ ticket.queueName }} - {{ ticket.serviceName }}</strong>
+              </div>
+              <div>
+                <span>Estado</span>
+                <strong>{{ estadoTicketActual()?.currentStatusName || 'Llamado' }}</strong>
+              </div>
+            </div>
+          }
+
+          <label>
+            <span>Destino</span>
+            <select formControlName="toQueueServiceId" [disabled]="cargandoDestinosTransferencia() || ejecutando()">
+              <option value="">{{ cargandoDestinosTransferencia() ? 'Cargando destinos...' : 'Selecciona fila y servicio' }}</option>
+              @for (destino of destinosTransferenciaDisponibles(); track destino.value) {
+                <option [value]="destino.queueServiceId">{{ destino.label }}</option>
+              }
+            </select>
+            @if (derivacionControl('toQueueServiceId').touched && derivacionControl('toQueueServiceId').hasError('required')) {
+              <small class="error">Selecciona el destino de la derivacion.</small>
+            }
+          </label>
+
+          @if (destinoTransferenciaSeleccionado(); as destino) {
+            <div class="transfer-preview">
+              <span>Destino seleccionado</span>
+              <strong>{{ destino.queueName }} - {{ destino.serviceName }}</strong>
+              <small>{{ sesionActual() ? ('Sede ' + etiquetaOpcion(sucursales(), sesionActual()?.branchId)) : 'Sede de la ventanilla actual' }}</small>
+            </div>
+          }
+
+          <label>
+            <span>Motivo</span>
+            <textarea formControlName="reason" rows="3" placeholder="Ejemplo: requiere atencion especializada, cambio de servicio o derivacion interna"></textarea>
+          </label>
+
+          <footer>
+            <button type="button" class="button button--ghost" [disabled]="ejecutando()" (click)="cerrarModalDerivacion()">Cancelar</button>
+            <button type="submit" class="button button--primary" [disabled]="ejecutando() || cargandoDestinosTransferencia()">
+              {{ ejecutando() ? 'Derivando...' : 'Derivar ticket' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+</section>

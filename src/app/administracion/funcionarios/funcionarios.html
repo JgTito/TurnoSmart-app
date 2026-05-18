@@ -1,0 +1,436 @@
+<section class="staff-page">
+  <header class="page-header">
+    <div>
+      <p>Administracion</p>
+      <h1>Funcionarios</h1>
+      <span>Administra la ficha operativa, usuario vinculado, sedes habilitadas y filas que puede atender cada funcionario.</span>
+    </div>
+    <div class="header-actions">
+      <span class="summary-chip">{{ totalCount() }} funcionarios</span>
+      @if (totalSeleccionados() > 0) {
+        <span class="summary-chip summary-chip--selection">{{ totalSeleccionados() }} seleccionados</span>
+        <button type="button" class="secondary" (click)="exportarSeleccionCsv()">Exportar seleccion</button>
+        <button type="button" class="danger" (click)="desactivarSeleccionados()">Desactivar seleccion</button>
+        <button type="button" class="ghost" (click)="limpiarSeleccion()">Quitar seleccion</button>
+      }
+      <button type="button" class="primary" (click)="abrirNuevo()">Nuevo funcionario</button>
+    </div>
+  </header>
+
+  <app-mostrar-errores [errores]="errores()" />
+
+  @if (mensaje()) {
+    <div class="message" role="status">{{ mensaje() }}</div>
+  }
+
+  <form [formGroup]="filtrosForm" (ngSubmit)="buscar()" class="filters">
+    <div class="field">
+      <span>Sede</span>
+      <app-select-buscador
+        formControlName="branchId"
+        [options]="sucursales()"
+        placeholder="Buscar sede"
+        searchPlaceholder="Buscar sede..."
+        emptyText="Sin sedes"
+        [loading]="cargandoOpciones() || buscandoSucursales()"
+        [remoteSearch]="true"
+        [searchMode]="true"
+        (searchChange)="buscarSucursalesSelect($event)" />
+    </div>
+
+    <label>
+      <span>Buscar</span>
+      <input type="search" formControlName="search" />
+    </label>
+
+    <label>
+      <span>Estado</span>
+      <select formControlName="isActive">
+        <option value="">Todos</option>
+        <option value="true">Activos</option>
+        <option value="false">Inactivos</option>
+      </select>
+    </label>
+
+    <div class="actions">
+      <button type="submit" class="secondary" [disabled]="cargandoOpciones()">Buscar</button>
+      <button type="button" class="ghost" (click)="limpiar()">Limpiar</button>
+    </div>
+  </form>
+
+  <section class="panel">
+    <header>
+      <div>
+        <p>Equipo operativo</p>
+        <h2>Funcionarios habilitados</h2>
+      </div>
+      <strong>{{ totalCount() }} registros</strong>
+    </header>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="select-col">
+              <input
+                type="checkbox"
+                aria-label="Seleccionar funcionarios activos de la pagina"
+                [checked]="todosPaginaSeleccionados()"
+                [disabled]="cargando() || funcionariosSeleccionablesPagina().length === 0"
+                (change)="alternarSeleccionPagina($any($event.target).checked)" />
+            </th>
+            <th>Funcionario</th>
+            <th>Usuario vinculado</th>
+            <th>Estado</th>
+            <th>Creado</th>
+            <th class="actions-col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (!cargando() && funcionarios().length === 0) {
+            <tr>
+              <td colspan="6" class="empty">
+                <div class="empty-state">
+                  <strong>Sin funcionarios</strong>
+                  <span>No hay funcionarios que coincidan con los filtros actuales.</span>
+                  <button type="button" class="primary" (click)="abrirNuevo()">Crear funcionario</button>
+                </div>
+              </td>
+            </tr>
+          }
+
+          @for (funcionario of funcionarios(); track funcionario.staffId) {
+            <tr [class.row-selected]="estaSeleccionado(funcionario)">
+              <td class="select-col" data-label="Seleccion">
+                <input
+                  type="checkbox"
+                  aria-label="Seleccionar funcionario"
+                  [checked]="estaSeleccionado(funcionario)"
+                  [disabled]="!puedeSeleccionarFuncionario(funcionario)"
+                  (change)="alternarSeleccion(funcionario, $any($event.target).checked)" />
+              </td>
+              <td data-label="Funcionario">
+                <strong>{{ funcionario.displayName }}</strong>
+                <small>{{ funcionario.email || 'Sin correo' }}</small>
+                @if (funcionario.code) {
+                  <small>Codigo {{ funcionario.code }}</small>
+                }
+              </td>
+              <td data-label="Usuario vinculado">{{ usuarioVinculado(funcionario) }}</td>
+              <td data-label="Estado">
+                <span [class]="funcionario.isActive ? 'badge badge--ok' : 'badge'">
+                  {{ funcionario.isActive ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td data-label="Creado">{{ funcionario.createdAt | date:'short' }}</td>
+              <td class="row-actions" data-label="Acciones">
+                <button type="button" class="secondary" (click)="abrirFicha(funcionario)">Ficha</button>
+                <button
+                  type="button"
+                  class="danger"
+                  [disabled]="!puedeSeleccionarFuncionario(funcionario)"
+                  (click)="desactivar(funcionario)">
+                  Desactivar
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="pagination">
+      @if (cargando()) {
+        <span>Cargando...</span>
+      } @else {
+        <span>Pagina {{ pagina() }} de {{ totalPages() || 1 }}</span>
+      }
+      <div>
+        <button type="button" class="ghost" [disabled]="pagina() <= 1" (click)="paginaAnterior()">Anterior</button>
+        <button type="button" class="ghost" [disabled]="pagina() >= totalPages()" (click)="paginaSiguiente()">Siguiente</button>
+      </div>
+    </footer>
+  </section>
+
+  @if (modalAbierto()) {
+    <div class="modal-backdrop" role="presentation">
+      <section class="modal" role="dialog" aria-modal="true">
+        <header>
+          <div>
+            <p>Ficha operativa</p>
+            <h2>{{ staffSeleccionado() ? staffSeleccionado()?.displayName : 'Nuevo funcionario' }}</h2>
+            <span>Configura identidad, sedes y filas desde una sola pantalla.</span>
+          </div>
+          <button type="button" class="icon-close" aria-label="Cerrar" (click)="cerrarFicha()">x</button>
+        </header>
+
+        <div class="modal-body">
+          <app-mostrar-errores [errores]="errores()" />
+
+          @if (mensaje()) {
+            <div class="message" role="status">{{ mensaje() }}</div>
+          }
+
+          <form [formGroup]="staffForm" (ngSubmit)="guardarDatos()" class="record-form">
+            <section class="form-section">
+              <div>
+                <p>Datos base</p>
+                <h3>Cuenta y ficha de funcionario</h3>
+              </div>
+
+              <div class="form-grid">
+                <label class="wide">
+                  <span>Usuario del sistema</span>
+                  <select formControlName="identityUserId">
+                    <option value="">Sin usuario vinculado</option>
+                    @if (staffSeleccionado()?.identityUserId && !usuarioEnOpciones(staffSeleccionado())) {
+                      <option [value]="staffSeleccionado()?.identityUserId">{{ usuarioVinculado(staffSeleccionado()) }}</option>
+                    }
+                    @for (usuario of usuariosIdentidad(); track usuario.value) {
+                      <option [value]="usuario.value">{{ usuario.label }}</option>
+                    }
+                  </select>
+                  <small>Vincula una cuenta existente para que pueda iniciar sesion y operar en ventanilla.</small>
+                </label>
+
+                <label>
+                  <span>Codigo funcionario</span>
+                  <input type="text" formControlName="code" maxlength="30" />
+                </label>
+
+                <label>
+                  <span>Nombre</span>
+                  <input type="text" formControlName="displayName" maxlength="150" />
+                  @if (control('displayName').touched && control('displayName').hasError('required')) {
+                    <small class="error">Campo obligatorio.</small>
+                  }
+                </label>
+
+                <label>
+                  <span>Correo operativo</span>
+                  <input type="email" formControlName="email" maxlength="200" />
+                  @if (control('email').touched && control('email').hasError('email')) {
+                    <small class="error">Correo invalido.</small>
+                  }
+                </label>
+
+                <label class="check-row">
+                  <input type="checkbox" formControlName="isActive" />
+                  <span>Funcionario activo</span>
+                </label>
+              </div>
+
+              <footer>
+                <button type="submit" class="primary" [disabled]="guardandoDatos()">
+                  {{ guardandoDatos() ? 'Guardando...' : 'Guardar ficha' }}
+                </button>
+              </footer>
+            </section>
+          </form>
+
+          @if (fichaGuardada()) {
+            <section class="permission-summary">
+              <article>
+                <span>Sedes activas</span>
+                <strong>{{ sedesActivas().length }}</strong>
+                <small>Determinan donde puede abrir una sesion de atencion.</small>
+              </article>
+              <article>
+                <span>Filas activas</span>
+                <strong>{{ filasActivas().length }}</strong>
+                <small>Determinan que tickets puede llamar.</small>
+              </article>
+            </section>
+
+            <div class="permissions-grid">
+              <section class="permission-card">
+                <header>
+                  <div>
+                    <p>Sedes</p>
+                    <h3>Acceso territorial</h3>
+                  </div>
+                </header>
+
+                <form [formGroup]="sedeForm" (ngSubmit)="guardarSede()" class="inline-form">
+                  <div class="field">
+                    <span>Sede</span>
+                    <app-select-buscador
+                      formControlName="branchId"
+                      [options]="sucursales()"
+                      placeholder="Selecciona sede"
+                      searchPlaceholder="Buscar sede..."
+                      emptyText="Sin sedes"
+                      [loading]="buscandoSucursales()"
+                      [remoteSearch]="true"
+                      (searchChange)="buscarSucursalesSelect($event)" />
+                    @if (controlSede('branchId').touched && controlSede('branchId').hasError('required')) {
+                      <small class="error">Selecciona una sede.</small>
+                    }
+                  </div>
+
+                  <label class="check-row">
+                    <input type="checkbox" formControlName="isDefault" />
+                    <span>Sede principal</span>
+                  </label>
+
+                  <label class="check-row">
+                    <input type="checkbox" formControlName="isActive" />
+                    <span>Activa</span>
+                  </label>
+
+                  <button type="submit" class="primary" [disabled]="guardandoSede()">
+                    {{ guardandoSede() ? 'Guardando...' : 'Guardar sede' }}
+                  </button>
+                </form>
+
+                <div class="assignment-list">
+                  @if (sedesFuncionario().length === 0) {
+                    <div class="empty-state empty-state--box">
+                      <strong>Sin sedes asignadas</strong>
+                      <span>Agrega una sede antes de asignar filas.</span>
+                    </div>
+                  }
+
+                  @for (sede of sedesFuncionario(); track sede.branchId) {
+                    <article class="assignment-item assignment-item--branch">
+                      <div>
+                        <strong>{{ sede.branchName }}</strong>
+                        <small>{{ detalleSede(sede) }}</small>
+                        <div class="badges">
+                          <span [class]="sede.isActive ? 'badge badge--ok' : 'badge'">
+                            {{ sede.isActive ? 'Activa' : 'Inactiva' }}
+                          </span>
+                          @if (sede.isDefault) {
+                            <span class="badge badge--info">Principal</span>
+                          }
+                        </div>
+                      </div>
+                      <div class="assignment-actions">
+                        <button type="button" class="ghost" (click)="editarSede(sede)">Editar</button>
+                        @if (!sede.isDefault) {
+                          <button type="button" class="ghost" (click)="marcarSedePrincipal(sede)">Marcar principal</button>
+                        }
+                        <button type="button" [class]="sede.isActive ? 'danger' : 'secondary'" (click)="alternarSede(sede)">
+                          {{ sede.isActive ? 'Desactivar' : 'Reactivar' }}
+                        </button>
+                      </div>
+                    </article>
+                  }
+                </div>
+              </section>
+
+              <section class="permission-card">
+                <header>
+                  <div>
+                    <p>Filas</p>
+                    <h3>Permisos de atencion</h3>
+                  </div>
+                </header>
+
+                <form [formGroup]="filaForm" (ngSubmit)="guardarFila()" class="inline-form">
+                  <div class="field">
+                    <span>Sede</span>
+                    <app-select-buscador
+                      formControlName="branchId"
+                      [options]="sedesActivasOpciones()"
+                      placeholder="Selecciona sede"
+                      searchPlaceholder="Buscar sede asignada..."
+                      emptyText="Sin sedes activas" />
+                    @if (controlFila('branchId').touched && controlFila('branchId').hasError('required')) {
+                      <small class="error">Selecciona una sede.</small>
+                    }
+                  </div>
+
+                  <div class="field">
+                    <span>Fila</span>
+                    <app-select-buscador
+                      formControlName="queueId"
+                      [options]="filasDisponibles()"
+                      [placeholder]="puedeAsignarFilas() ? 'Selecciona fila' : 'Agrega una sede activa primero'"
+                      searchPlaceholder="Buscar fila..."
+                      emptyText="Sin filas disponibles"
+                      [disabled]="!puedeAsignarFilas()"
+                      [loading]="buscandoFilas()"
+                      [remoteSearch]="true"
+                      (searchChange)="buscarFilasSelect($event)" />
+                    @if (controlFila('queueId').touched && controlFila('queueId').hasError('required')) {
+                      <small class="error">Selecciona una fila.</small>
+                    }
+                  </div>
+
+                  <label class="check-row">
+                    <input type="checkbox" formControlName="canCall" />
+                    <span>Puede llamar tickets</span>
+                  </label>
+
+                  <label class="check-row">
+                    <input type="checkbox" formControlName="isActive" />
+                    <span>Activa</span>
+                  </label>
+
+                  <button type="submit" class="primary" [disabled]="guardandoFila() || !puedeAsignarFilas()">
+                    {{ guardandoFila() ? 'Guardando...' : 'Guardar fila' }}
+                  </button>
+                </form>
+
+                <div class="assignment-list">
+                  @if (filasFuncionario().length === 0) {
+                    <div class="empty-state empty-state--box">
+                      <strong>Sin filas asignadas</strong>
+                      <span>Cuando asignes filas, el funcionario podra operar esos tickets.</span>
+                    </div>
+                  }
+
+                  @for (fila of filasFuncionario(); track fila.branchId + '-' + fila.queueId) {
+                    <article class="assignment-item">
+                      <div>
+                        <strong>{{ fila.queueName }}</strong>
+                        <small>{{ fila.branchName }}</small>
+                        <div class="badges">
+                          <span [class]="fila.isActive ? 'badge badge--ok' : 'badge'">
+                            {{ fila.isActive ? 'Activa' : 'Inactiva' }}
+                          </span>
+                          <span [class]="fila.canCall ? 'badge badge--info' : 'badge'">
+                            {{ fila.canCall ? 'Puede llamar' : 'Solo consulta' }}
+                          </span>
+                        </div>
+                      </div>
+                      <div class="assignment-actions">
+                        <button type="button" class="ghost" (click)="editarFila(fila)">Editar</button>
+                        <button type="button" class="ghost" (click)="alternarPermisoLlamado(fila)">
+                          {{ fila.canCall ? 'Quitar llamado' : 'Permitir llamado' }}
+                        </button>
+                        <button type="button" [class]="fila.isActive ? 'danger' : 'secondary'" (click)="alternarFila(fila)">
+                          {{ fila.isActive ? 'Desactivar' : 'Reactivar' }}
+                        </button>
+                      </div>
+                    </article>
+                  }
+                </div>
+              </section>
+            </div>
+          } @else {
+            <div class="empty-state empty-state--box">
+              <strong>Guarda la ficha para asignar permisos</strong>
+              <span>Las sedes y filas se habilitan despues de crear el funcionario.</span>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+  }
+
+  @if (modalConfirmacion(); as modal) {
+    <app-modal-mensaje
+      [tipo]="modal.tipo"
+      [titulo]="modal.titulo"
+      [mensaje]="modal.mensaje"
+      [detalles]="modal.detalles ?? []"
+      [textoConfirmar]="modal.textoConfirmar ?? 'Aceptar'"
+      [textoCancelar]="modal.textoCancelar ?? 'Cancelar'"
+      [mostrarCancelar]="modal.mostrarCancelar ?? false"
+      (confirmar)="confirmarModalConfirmacion()"
+      (cancelar)="cerrarModalConfirmacion()"
+      (cerrar)="cerrarModalConfirmacion()" />
+  }
+</section>

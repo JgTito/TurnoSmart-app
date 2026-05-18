@@ -1,0 +1,192 @@
+<div class="shell" [class.sidebar-open]="sidebarAbierta()">
+  <button
+    type="button"
+    class="sidebar-backdrop"
+    aria-label="Cerrar navegacion"
+    [attr.tabindex]="sidebarAbierta() ? 0 : -1"
+    (click)="cerrarSidebar()">
+  </button>
+
+  <aside class="sidebar" aria-label="Navegacion principal">
+    <div class="sidebar-header">
+      <a class="brand" routerLink="/inicio" (click)="cerrarDropdowns()">
+        <span class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M5 7h14M5 12h14M5 17h8" />
+            <path d="M16 17l2 2 4-4" />
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>TurnoSmart</strong>
+          <small>Centro operativo</small>
+        </span>
+      </a>
+
+      <button type="button" class="sidebar-close" aria-label="Cerrar navegacion" (click)="cerrarSidebar()">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>
+
+    <nav class="primary-nav">
+      <div class="nav-section">
+        <span>General</span>
+        <a class="nav-link" routerLink="/inicio" routerLinkActive="active" (click)="cerrarDropdowns()">
+          <span class="nav-marker" aria-hidden="true"></span>
+          Inicio
+        </a>
+      </div>
+
+      @if (puedeVerAdministracion()) {
+        <section class="nav-section">
+          <span>Gestion</span>
+          <div class="nav-dropdown" [class.open]="estaDropdownAbierto('administracion')" [class.active-group]="estaDropdownActivo('administracion')">
+            <button
+              type="button"
+              class="dropdown-trigger"
+              aria-controls="menu-administracion"
+              [attr.aria-expanded]="estaDropdownAbierto('administracion')"
+              (click)="alternarDropdown('administracion')">
+              <span>
+                <span class="nav-marker" aria-hidden="true"></span>
+                Administracion
+              </span>
+              <span class="chevron" aria-hidden="true"></span>
+            </button>
+
+            @if (estaDropdownAbierto('administracion')) {
+              <div id="menu-administracion" class="dropdown-menu">
+                @if (puedeVerUsuarios()) {
+                  <a routerLink="/administracion/usuarios" routerLinkActive="active" (click)="navegar()">Usuarios</a>
+                }
+                @if (puedeVerFuncionarios()) {
+                  <a routerLink="/administracion/funcionarios" routerLinkActive="active" (click)="navegar()">Funcionarios</a>
+                }
+                @if (puedeVerDispositivos()) {
+                  <a routerLink="/administracion/dispositivos" routerLinkActive="active" (click)="navegar()">Dispositivos</a>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      @if (puedeVerOperacion()) {
+        <section class="nav-section">
+          <span>Trabajo diario</span>
+          <div class="nav-dropdown" [class.open]="estaDropdownAbierto('operacion')" [class.active-group]="estaDropdownActivo('operacion')">
+            <button
+              type="button"
+              class="dropdown-trigger"
+              aria-controls="menu-operacion"
+              [attr.aria-expanded]="estaDropdownAbierto('operacion')"
+              (click)="alternarDropdown('operacion')">
+              <span>
+                <span class="nav-marker" aria-hidden="true"></span>
+                Operacion
+              </span>
+              <span class="chevron" aria-hidden="true"></span>
+            </button>
+
+            @if (estaDropdownAbierto('operacion')) {
+              <div id="menu-operacion" class="dropdown-menu">
+                @if (puedeVerDashboard()) {
+                  <a routerLink="/operacion/dashboard" routerLinkActive="active" (click)="navegar()">Dashboard</a>
+                  <a routerLink="/operacion/observabilidad" routerLinkActive="active" (click)="navegar()">Observabilidad</a>
+                  <a routerLink="/operacion/filas" routerLinkActive="active" (click)="navegar()">Control de filas</a>
+                  <a routerLink="/operacion/reportes" routerLinkActive="active" (click)="navegar()">Reportes</a>
+                }
+                <a routerLink="/operacion/atencion" routerLinkActive="active" (click)="navegar()">Atencion</a>
+                <a routerLink="/operacion/tickets" routerLinkActive="active" (click)="navegar()">Tickets</a>
+                <a routerLink="/totem" routerLinkActive="active" (click)="navegar()">Totem</a>
+                <a routerLink="/pantalla-publica" routerLinkActive="active" (click)="navegar()">Pantalla publica</a>
+                @if (puedeVerAuditoria()) {
+                  <a routerLink="/operacion/auditoria" routerLinkActive="active" (click)="navegar()">Auditoria</a>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      @if (puedeVerMantenedores()) {
+        <section class="nav-section">
+          <span>Configuracion</span>
+          <div class="nav-dropdown" [class.open]="estaDropdownAbierto('mantenedores')" [class.active-group]="estaDropdownActivo('mantenedores')">
+            <button
+              type="button"
+              class="dropdown-trigger"
+              aria-controls="menu-mantenedores"
+              [attr.aria-expanded]="estaDropdownAbierto('mantenedores')"
+              (click)="alternarDropdown('mantenedores')">
+              <span>
+                <span class="nav-marker" aria-hidden="true"></span>
+                Mantenedores
+              </span>
+              <span class="chevron" aria-hidden="true"></span>
+            </button>
+
+            @if (estaDropdownAbierto('mantenedores')) {
+              <div id="menu-mantenedores" class="dropdown-menu dropdown-menu--scroll">
+                @for (mantenedor of mantenedores; track mantenedor.tipo) {
+                  <a [routerLink]="['/mantenedores', mantenedor.tipo]" routerLinkActive="active" (click)="navegar()">
+                    {{ mantenedor.titulo }}
+                  </a>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+    </nav>
+
+    <div class="sidebar-footer">
+      <button type="button" [class]="claseSaludTecnica()" [disabled]="saludTecnica().cargando" (click)="refrescarSaludTecnica()">
+        <span class="health-dot" aria-hidden="true"></span>
+        {{ saludTecnica().cargando ? 'Revisando...' : etiquetaSaludTecnica() }}
+      </button>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="topbar">
+      <div class="topbar-main">
+        <button
+          type="button"
+          class="menu-toggle"
+          aria-label="Abrir navegacion"
+          [attr.aria-expanded]="sidebarAbierta()"
+          (click)="alternarSidebar()">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+
+        <div class="page-context">
+          <span>Panel</span>
+          <strong>{{ tituloPagina() }}</strong>
+          <small>{{ subtituloPagina() }}</small>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <a class="profile-link" routerLink="/cuenta" routerLinkActive="active">
+          <span class="avatar" aria-hidden="true">{{ iniciales() }}</span>
+          <span>
+            <strong>{{ nombre() }}</strong>
+            <small>{{ rolPrincipal() }}</small>
+          </span>
+        </a>
+
+        <button type="button" class="logout-button" (click)="logout()">
+          Cerrar sesion
+        </button>
+      </div>
+    </header>
+
+    <section class="page">
+      <router-outlet />
+    </section>
+  </main>
+</div>

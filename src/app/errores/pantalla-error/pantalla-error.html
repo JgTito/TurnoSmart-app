@@ -1,0 +1,8 @@
+<main class="error-page">
+  <section class="error-card">
+    <p>{{ tipoError() }}</p>
+    <h1>{{ titulo() }}</h1>
+    <span>{{ descripcion() }}</span>
+    <a [routerLink]="rutaAccion()">{{ textoAccion() }}</a>
+  </section>
+</main>

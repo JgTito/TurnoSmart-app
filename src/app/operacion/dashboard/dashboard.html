@@ -1,0 +1,490 @@
+<section class="dashboard">
+  <header class="page-header">
+    <div>
+      <p>Dashboard operativo</p>
+      <h1>Centro de mando</h1>
+      <span>Demanda, SLA, backlog, ocupacion de modulos y productividad con filtros operativos.</span>
+    </div>
+    <div class="header-actions">
+      <span class="summary-chip">{{ funcionariosProductividadPagina() }} funcionarios - {{ totalProductividad() }} registros</span>
+    </div>
+  </header>
+
+  <app-mostrar-errores [errores]="errores()" />
+
+  @if (mensaje()) {
+    <div class="message" role="status">{{ mensaje() }}</div>
+  }
+
+  <section class="panel filter-panel">
+    <form [formGroup]="filtrosForm" (ngSubmit)="buscar()" class="filters">
+      <div class="field">
+        <span>Sede</span>
+        <app-select-buscador
+          formControlName="branchId"
+          [options]="sucursales()"
+          placeholder="Todas"
+          searchPlaceholder="Buscar sede..."
+          emptyText="Sin sedes"
+          [loading]="cargandoOpciones()"
+          [searchMode]="true" />
+      </div>
+
+      <div class="field">
+        <span>Fila</span>
+        <app-select-buscador
+          formControlName="queueId"
+          [options]="filas()"
+          placeholder="Todas"
+          searchPlaceholder="Buscar fila..."
+          emptyText="Sin filas"
+          [loading]="cargandoOpciones()"
+          [searchMode]="true" />
+      </div>
+
+      <div class="field">
+        <span>Servicio de fila</span>
+        <app-select-buscador
+          formControlName="queueServiceId"
+          [options]="servicios()"
+          [placeholder]="placeholderServicioFila()"
+          searchPlaceholder="Buscar servicio de fila..."
+          emptyText="Sin servicios de fila"
+          [loading]="cargandoOpciones()"
+          [searchMode]="true" />
+      </div>
+
+      <label>
+        <span>Origen</span>
+        <select formControlName="sourceId">
+          <option value="">Todos</option>
+          @for (origen of origenes(); track origen.value) {
+            <option [value]="origen.value">{{ origen.label }}</option>
+          }
+        </select>
+      </label>
+
+      <div class="field">
+        <span>Funcionario</span>
+        <app-select-buscador
+          formControlName="staffId"
+          [options]="funcionarios()"
+          placeholder="Todos"
+          searchPlaceholder="Buscar funcionario..."
+          emptyText="Sin funcionarios"
+          [loading]="cargandoOpciones()"
+          [searchMode]="true" />
+      </div>
+
+      <label>
+        <span>Desde</span>
+        <input type="date" formControlName="ticketDateFrom" />
+      </label>
+
+      <label>
+        <span>Hasta</span>
+        <input type="date" formControlName="ticketDateTo" />
+      </label>
+
+      <label>
+        <span>SLA espera</span>
+        <input type="number" min="1" step="1" formControlName="slaWaitingMinutes" />
+      </label>
+
+      <div class="actions">
+        <button type="submit" class="secondary" [disabled]="cargandoOpciones() || cargandoDashboard()">Buscar</button>
+        <button type="button" class="ghost" (click)="limpiar()" [disabled]="cargandoDashboard()">Limpiar</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="kpi-strip">
+    @if (resultados(); as resumen) {
+      <dl>
+        <div>
+          <dt>Tickets periodo</dt>
+          <dd>{{ resumen.totalTickets }}</dd>
+        </div>
+        <div>
+          <dt>Backlog actual</dt>
+          <dd>{{ totalBacklogActual() }}</dd>
+        </div>
+        <div>
+          <dt>SLA promedio</dt>
+          <dd>{{ cumplimientoSlaPromedio() }}%</dd>
+        </div>
+        <div>
+          <dt>Filas criticas</dt>
+          <dd>{{ filasSlaCriticas() }}</dd>
+        </div>
+        <div>
+          <dt>Modulos abiertos</dt>
+          <dd>{{ sesionesActivas().length }}</dd>
+        </div>
+        <div>
+          <dt>Modulos en pausa</dt>
+          <dd>{{ sesionesEnPausa() }}</dd>
+        </div>
+      </dl>
+    } @else if (!cargandoDashboard()) {
+      <div class="empty-state empty-state--panel">
+        <strong>Sin indicadores</strong>
+        <span>No hay datos para el periodo seleccionado.</span>
+      </div>
+    }
+  </section>
+
+  <section class="dashboard-section">
+    <header>
+      <div>
+        <p>Estado en vivo</p>
+        <h2>Operacion actual</h2>
+      </div>
+      @if (cargandoDashboard()) {
+        <strong>Cargando...</strong>
+      }
+    </header>
+
+    <div class="chart-grid chart-grid--operational">
+      <article class="panel chart-panel chart-panel--wide">
+        <header>
+          <div>
+            <p>Backlog</p>
+            <h2>Tickets abiertos por fila</h2>
+          </div>
+          <strong>{{ totalBacklogActual() }} abiertos</strong>
+        </header>
+        <div class="chart-frame">
+          <canvas #backlogFilasChart></canvas>
+          @if (!cargandoDashboard() && backlogFilas().length === 0) {
+            <div class="chart-empty">
+              <strong>Sin backlog</strong>
+              <span>No hay tickets en espera, llamados o en atencion.</span>
+            </div>
+          }
+        </div>
+      </article>
+
+      <article class="panel chart-panel chart-panel--compact">
+        <header>
+          <div>
+            <p>Modulos</p>
+            <h2>Ocupacion</h2>
+          </div>
+          <strong>{{ sesionesActivas().length }} abiertas</strong>
+        </header>
+        <div class="chart-frame chart-frame--compact">
+          <canvas #ocupacionChart></canvas>
+          @if (!cargandoDashboard() && sesionesActivas().length === 0) {
+            <div class="chart-empty">
+              <strong>Sin sesiones</strong>
+              <span>No hay modulos abiertos para los filtros actuales.</span>
+            </div>
+          }
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="dashboard-section">
+    <header>
+      <div>
+        <p>Demanda y SLA</p>
+        <h2>Ritmo de atencion</h2>
+      </div>
+    </header>
+
+    <div class="chart-grid">
+      <article class="panel chart-panel">
+        <header>
+          <div>
+            <p>Emision</p>
+            <h2>Tickets por dia</h2>
+          </div>
+        </header>
+        <div class="chart-frame">
+          <canvas #emitidosChart></canvas>
+          @if (!cargandoDashboard() && emitidosPorDia().length === 0) {
+            <div class="chart-empty">
+              <strong>Sin emision</strong>
+              <span>No hay tickets emitidos en este periodo.</span>
+            </div>
+          }
+        </div>
+      </article>
+
+      <article class="panel chart-panel">
+        <header>
+          <div>
+            <p>Demanda intradia</p>
+            <h2>Tickets por hora</h2>
+          </div>
+        </header>
+        <div class="chart-frame">
+          <canvas #ticketsHoraChart></canvas>
+          @if (!cargandoDashboard() && emitidosPorHora().length === 0) {
+            <div class="chart-empty">
+              <strong>Sin demanda horaria</strong>
+              <span>No hay emision distribuida por hora.</span>
+            </div>
+          }
+        </div>
+      </article>
+
+      <article class="panel chart-panel">
+        <header>
+          <div>
+            <p>SLA</p>
+            <h2>Cumplimiento por fila</h2>
+          </div>
+          <strong>{{ cumplimientoSlaPromedio() }}% prom.</strong>
+        </header>
+        <div class="chart-frame">
+          <canvas #slaFilasChart></canvas>
+          @if (!cargandoDashboard() && slaFilas().length === 0) {
+            <div class="chart-empty">
+              <strong>Sin SLA</strong>
+              <span>No hay tickets llamados para medir cumplimiento.</span>
+            </div>
+          }
+        </div>
+      </article>
+
+      <article class="panel chart-panel">
+        <header>
+          <div>
+            <p>Espera</p>
+            <h2>Promedio por fila</h2>
+          </div>
+          @if (tiemposPromedio(); as tiempos) {
+            <strong>{{ formatearSegundos(tiempos.averageWaitingSeconds) }}</strong>
+          }
+        </header>
+        <div class="chart-frame">
+          <canvas #esperaFilasChart></canvas>
+          @if (!cargandoDashboard() && esperaFilas().length === 0) {
+            <div class="chart-empty">
+              <strong>Sin espera medida</strong>
+              <span>No hay llamados suficientes para calcular promedios.</span>
+            </div>
+          }
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="dashboard-section">
+    <header>
+      <div>
+        <p>Resultados</p>
+        <h2>Calidad operacional</h2>
+      </div>
+    </header>
+
+    <div class="chart-grid">
+      <article class="panel chart-panel">
+        <header>
+          <div>
+            <p>Embudo</p>
+            <h2>Avance de atencion</h2>
+          </div>
+        </header>
+        <div class="chart-frame">
+          <canvas #embudoChart></canvas>
+          @if (!cargandoDashboard() && (!resultados() || resultados()?.totalTickets === 0)) {
+            <div class="chart-empty">
+              <strong>Sin embudo</strong>
+              <span>No hay tickets para armar el flujo.</span>
+            </div>
+          }
+        </div>
+      </article>
+
+      <article class="panel chart-panel">
+        <header>
+          <div>
+            <p>Incidencias</p>
+            <h2>Ausentes y cancelados</h2>
+          </div>
+        </header>
+        <div class="chart-frame">
+          <canvas #ausentesCanceladosChart></canvas>
+          @if (!cargandoDashboard() && totalIncidencias() === 0) {
+            <div class="chart-empty">
+              <strong>Sin incidencias</strong>
+              <span>No hay ausentes ni cancelados en el periodo.</span>
+            </div>
+          }
+        </div>
+      </article>
+
+      <article class="panel chart-panel">
+        <header>
+          <div>
+            <p>Tiempos</p>
+            <h2>Promedios globales</h2>
+          </div>
+          @if (tiemposPromedio(); as tiempos) {
+            <strong>{{ tiempos.ticketCount }} tickets</strong>
+          }
+        </header>
+        <div class="chart-frame">
+          <canvas #tiemposChart></canvas>
+          @if (!cargandoDashboard() && (!tiemposPromedio() || tiemposPromedio()?.ticketCount === 0)) {
+            <div class="chart-empty">
+              <strong>Sin tiempos</strong>
+              <span>No hay atenciones cerradas para calcular promedios.</span>
+            </div>
+          }
+        </div>
+        @if (tiemposPromedio(); as tiempos) {
+          @if (tiempos.ticketCount > 0) {
+            <dl class="mini-summary">
+              <div>
+                <dt>Espera</dt>
+                <dd>{{ formatearSegundos(tiempos.averageWaitingSeconds) }}</dd>
+              </div>
+              <div>
+                <dt>Atencion</dt>
+                <dd>{{ formatearSegundos(tiempos.averageServiceSeconds) }}</dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd>{{ formatearSegundos(tiempos.averageTotalSeconds) }}</dd>
+              </div>
+            </dl>
+          }
+        }
+      </article>
+
+      <article class="panel chart-panel">
+        <header>
+          <div>
+            <p>Estados</p>
+            <h2>Distribucion</h2>
+          </div>
+        </header>
+        <div class="chart-frame">
+          <canvas #resultadosChart></canvas>
+          @if (!cargandoDashboard() && (!resultados() || resultados()?.totalTickets === 0)) {
+            <div class="chart-empty">
+              <strong>Sin resultados</strong>
+              <span>No hay tickets con estados para graficar.</span>
+            </div>
+          }
+        </div>
+        @if (resultados(); as resumen) {
+          @if (resumen.totalTickets > 0) {
+            <dl class="mini-summary">
+              <div>
+                <dt>Cierre</dt>
+                <dd>{{ resumen.completedRate }}%</dd>
+              </div>
+              <div>
+                <dt>No-show</dt>
+                <dd>{{ resumen.noShowRate }}%</dd>
+              </div>
+              <div>
+                <dt>Cancelado</dt>
+                <dd>{{ resumen.cancelledRate }}%</dd>
+              </div>
+            </dl>
+          }
+        }
+      </article>
+    </div>
+  </section>
+
+  <section class="dashboard-section">
+    <header>
+      <div>
+        <p>Equipo</p>
+        <h2>Productividad comparativa</h2>
+      </div>
+    </header>
+
+    <article class="panel chart-panel chart-panel--full">
+      <header>
+        <div>
+          <p>Funcionarios</p>
+          <h2>Completados, ausentes, cancelados y transferidos</h2>
+        </div>
+        <strong>{{ funcionariosProductividadPagina() }} funcionarios - {{ productividad().length }} filas</strong>
+      </header>
+      <div class="chart-frame chart-frame--large">
+        <canvas #productividadChart></canvas>
+        @if (!cargandoDashboard() && productividad().length === 0) {
+          <div class="chart-empty">
+            <strong>Sin productividad</strong>
+            <span>No hay atenciones registradas por funcionario.</span>
+          </div>
+        }
+      </div>
+    </article>
+  </section>
+
+  <section class="panel productivity-panel">
+    <header>
+      <div>
+        <p>Detalle</p>
+        <h2>Detalle por sede y fila</h2>
+      </div>
+      @if (cargandoDashboard()) {
+        <strong>Cargando...</strong>
+      } @else {
+        <strong>Pagina {{ paginaProductividad() }} de {{ paginasProductividad() || 1 }}</strong>
+      }
+    </header>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Funcionario</th>
+            <th>Sede</th>
+            <th>Fila</th>
+            <th>Llamados</th>
+            <th>Iniciados</th>
+            <th>Completados</th>
+            <th>No-show</th>
+            <th>Cancelados</th>
+            <th>Transferidos</th>
+            <th>Prom. atencion</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (!cargandoDashboard() && productividad().length === 0) {
+            <tr>
+              <td colspan="10" class="empty">
+                <div class="empty-state empty-state--table">
+                  <strong>Sin productividad</strong>
+                  <span>No hay atenciones registradas para los filtros actuales.</span>
+                </div>
+              </td>
+            </tr>
+          }
+
+          @for (item of productividad(); track item.branchId + '-' + item.staffId + '-' + item.queueId) {
+            <tr>
+              <td><strong>{{ item.staffDisplayName }}</strong></td>
+              <td>{{ item.branchName }}</td>
+              <td>{{ item.queueName }}</td>
+              <td>{{ item.calledTickets }}</td>
+              <td>{{ item.startedTickets }}</td>
+              <td>{{ item.completedTickets }}</td>
+              <td>{{ item.noShowTickets }}</td>
+              <td>{{ item.cancelledTickets }}</td>
+              <td>{{ item.transferredTickets }}</td>
+              <td>{{ formatearSegundos(item.averageServiceSeconds) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="pagination">
+      <button type="button" class="ghost" [disabled]="paginaProductividad() <= 1" (click)="paginaAnteriorProductividad()">Anterior</button>
+      <button type="button" class="ghost" [disabled]="paginaProductividad() >= paginasProductividad()" (click)="paginaSiguienteProductividad()">Siguiente</button>
+    </footer>
+  </section>
+</section>

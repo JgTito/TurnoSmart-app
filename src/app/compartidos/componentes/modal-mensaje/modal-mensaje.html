@@ -1,0 +1,57 @@
+<div class="modal-backdrop" role="presentation" (click)="cerrable() && cerrar.emit()">
+  <section
+    class="modal"
+    [class.modal--success]="tipo() === 'success'"
+    [class.modal--warning]="tipo() === 'warning'"
+    [class.modal--danger]="tipo() === 'danger' || tipo() === 'error'"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-mensaje-titulo"
+    (click)="$event.stopPropagation()">
+    <header>
+      <div class="modal-icon" aria-hidden="true">
+        @switch (tipo()) {
+          @case ('success') { OK }
+          @case ('warning') { ! }
+          @case ('danger') { ! }
+          @case ('error') { ! }
+          @default { i }
+        }
+      </div>
+
+      <div>
+        <p>{{ tipo() === 'danger' || tipo() === 'error' ? 'Requiere confirmacion' : 'TurnoSmart' }}</p>
+        <h2 id="modal-mensaje-titulo">{{ titulo() }}</h2>
+      </div>
+
+      @if (cerrable()) {
+        <button type="button" class="modal-close" aria-label="Cerrar mensaje" (click)="cerrar.emit()">x</button>
+      }
+    </header>
+
+    <div class="modal-body">
+      <p>{{ mensaje() }}</p>
+
+      @if (detalles().length) {
+        <ul>
+          @for (detalle of detalles(); track detalle) {
+            <li>{{ detalle }}</li>
+          }
+        </ul>
+      }
+    </div>
+
+    <footer>
+      @if (mostrarCancelar()) {
+        <button type="button" class="button button--ghost" (click)="cancelar.emit()">{{ textoCancelar() }}</button>
+      }
+      <button
+        type="button"
+        class="button button--primary"
+        [class.button--danger]="tipo() === 'danger' || tipo() === 'error'"
+        (click)="confirmar.emit()">
+        {{ textoConfirmar() }}
+      </button>
+    </footer>
+  </section>
+</div>

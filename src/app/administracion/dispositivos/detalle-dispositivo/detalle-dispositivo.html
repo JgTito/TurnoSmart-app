@@ -1,0 +1,403 @@
+<section class="device-detail">
+  <header class="page-header">
+    <div>
+      <p>Administracion de dispositivos</p>
+      <h1>{{ titulo() }}</h1>
+      <span>{{ subtitulo() }}</span>
+    </div>
+    <div class="header-actions">
+      <span [class]="claseConexion()">{{ estadoConexion() }}</span>
+      @if (dispositivo(); as item) {
+        <span [class]="item.isActive ? 'summary-chip summary-chip--ok' : 'summary-chip'">
+          {{ item.isActive ? 'Activo' : 'Inactivo' }}
+        </span>
+      }
+      <a class="ghost link-button" routerLink="/administracion/dispositivos">Volver al inventario</a>
+    </div>
+  </header>
+
+  <app-mostrar-errores [errores]="errores()" />
+
+  @if (mensaje()) {
+    <div class="message" role="status">{{ mensaje() }}</div>
+  }
+
+  <nav class="tabs" aria-label="Secciones del dispositivo">
+    <button type="button" [class.active]="tabActiva() === 'general'" (click)="cambiarTab('general')">General</button>
+    <button type="button" [class.active]="tabActiva() === 'asignaciones'" (click)="cambiarTab('asignaciones')">Asignaciones</button>
+    <button type="button" [class.active]="tabActiva() === 'instalacion'" (click)="cambiarTab('instalacion')">Instalacion</button>
+    <button type="button" [class.active]="tabActiva() === 'seguridad'" (click)="cambiarTab('seguridad')">Seguridad</button>
+    <button type="button" [class.active]="tabActiva() === 'estado'" (click)="cambiarTab('estado')">Estado</button>
+  </nav>
+
+  @if (cargando()) {
+    <section class="panel">
+      <div class="empty-state">
+        <strong>Cargando ficha</strong>
+        <span>Estamos preparando la configuracion del dispositivo.</span>
+      </div>
+    </section>
+  } @else if (dispositivo(); as item) {
+    @if (tabActiva() === 'general') {
+      <section class="panel">
+        <header>
+          <div>
+            <p>Datos generales</p>
+            <h2>{{ tipoDispositivo() }}</h2>
+          </div>
+          <strong>{{ item.code }}</strong>
+        </header>
+
+        <form [formGroup]="generalForm" (ngSubmit)="guardarGeneral()" class="record-form">
+          <div class="form-grid">
+            <label>
+              <span>Sede</span>
+              <select formControlName="branchId">
+                <option value="">Selecciona</option>
+                @for (sede of sedes(); track sede.value) {
+                  <option [value]="sede.value">{{ sede.label }}</option>
+                }
+              </select>
+              @if (controlGeneral('branchId').touched && controlGeneral('branchId').hasError('required')) {
+                <small class="error">Selecciona una sede.</small>
+              }
+            </label>
+
+            <label>
+              <span>Codigo</span>
+              <input type="text" formControlName="code" maxlength="40" />
+              @if (controlGeneral('code').touched && controlGeneral('code').hasError('required')) {
+                <small class="error">Campo obligatorio.</small>
+              }
+            </label>
+
+            <label>
+              <span>Nombre</span>
+              <input type="text" formControlName="name" maxlength="120" />
+              @if (controlGeneral('name').touched && controlGeneral('name').hasError('required')) {
+                <small class="error">Campo obligatorio.</small>
+              }
+            </label>
+
+            <label>
+              <span>Estado</span>
+              <span class="check-row">
+                <input type="checkbox" formControlName="isActive" />
+                <small>Activo para autenticacion y operacion</small>
+              </span>
+            </label>
+
+            <label class="wide">
+              <span>Ubicacion</span>
+              <input type="text" formControlName="locationDescription" maxlength="200" />
+            </label>
+          </div>
+
+          <footer>
+            <span>La rotacion de secreto se gestiona desde Seguridad.</span>
+            <button type="submit" class="primary" [disabled]="guardando()">
+              {{ guardando() ? 'Guardando...' : 'Guardar cambios' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    }
+
+    @if (tabActiva() === 'asignaciones') {
+      <section class="panel">
+        <header>
+          <div>
+            <p>Asignaciones operativas</p>
+            <h2>{{ esTotem() ? 'Servicios visibles en totem' : 'Filas visibles en pantalla' }}</h2>
+          </div>
+          <strong>{{ esTotem() ? serviciosTotem().length : filasPantalla().length }} registros</strong>
+        </header>
+
+        @if (esTotem()) {
+          <form [formGroup]="servicioTotemForm" (ngSubmit)="agregarServicioTotem()" class="inline-form">
+            <label>
+              <span>Fila</span>
+              <select formControlName="queueId">
+                <option value="">Selecciona</option>
+                @for (fila of filas(); track fila.value) {
+                  <option [value]="fila.value">{{ fila.label }}</option>
+                }
+              </select>
+            </label>
+
+            <label>
+              <span>Servicio de fila</span>
+              <select formControlName="queueServiceId">
+                <option value="">{{ serviciosFila().length ? 'Selecciona' : 'Selecciona fila primero' }}</option>
+                @for (servicio of serviciosFila(); track servicio.value) {
+                  <option [value]="servicio.value" [disabled]="servicioYaAsignado(servicio)">
+                    {{ servicio.label }}{{ servicioYaAsignado(servicio) ? ' · ya visible' : '' }}
+                  </option>
+                }
+              </select>
+            </label>
+
+            <label>
+              <span>Orden</span>
+              <input type="number" min="0" formControlName="sortOrder" />
+            </label>
+
+            <label class="check-inline">
+              <input type="checkbox" formControlName="isVisible" />
+              <span>Visible</span>
+            </label>
+
+            <button type="submit" class="primary" [disabled]="guardando()">Agregar</button>
+          </form>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fila</th>
+                  <th>Servicio</th>
+                  <th>Orden</th>
+                  <th>Visible</th>
+                  <th class="actions-col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (!cargandoAsignaciones() && serviciosTotem().length === 0) {
+                  <tr>
+                    <td colspan="5" class="empty">
+                      <div class="empty-state">
+                        <strong>Sin servicios configurados</strong>
+                        <span>Agrega los servicios que apareceran en este totem.</span>
+                      </div>
+                    </td>
+                  </tr>
+                }
+
+                @for (servicio of serviciosTotem(); track servicio.branchId + '-' + servicio.totemId + '-' + servicio.queueId + '-' + servicio.serviceId) {
+                  <tr>
+                    <td data-label="Fila">
+                      <strong>{{ servicio.queueName }}</strong>
+                      <small>{{ item.branchName }}</small>
+                    </td>
+                    <td data-label="Servicio">{{ servicio.serviceName }}</td>
+                    <td data-label="Orden">{{ servicio.sortOrder }}</td>
+                    <td data-label="Visible">
+                      <span [class]="servicio.isVisible ? 'badge badge--ok' : 'badge'">
+                        {{ servicio.isVisible ? 'Visible' : 'Oculto' }}
+                      </span>
+                    </td>
+                    <td class="row-actions" data-label="Acciones">
+                      @if (servicio.isVisible) {
+                        <button type="button" class="danger" [disabled]="guardando()" (click)="ocultarServicioTotem(servicio)">Ocultar</button>
+                      } @else {
+                        <button type="button" class="secondary" [disabled]="guardando()" (click)="alternarServicioTotem(servicio, true)">Mostrar</button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <form [formGroup]="filaPantallaForm" (ngSubmit)="agregarFilaPantalla()" class="inline-form inline-form--compact">
+            <label>
+              <span>Fila</span>
+              <select formControlName="queueId">
+                <option value="">Selecciona</option>
+                @for (fila of filas(); track fila.value) {
+                  <option [value]="fila.value" [disabled]="filaYaAsignada(+fila.value)">
+                    {{ fila.label }}{{ filaYaAsignada(+fila.value) ? ' · ya asignada' : '' }}
+                  </option>
+                }
+              </select>
+            </label>
+
+            <button type="submit" class="primary" [disabled]="guardando()">Agregar fila</button>
+          </form>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fila</th>
+                  <th>Sede</th>
+                  <th class="actions-col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (!cargandoAsignaciones() && filasPantalla().length === 0) {
+                  <tr>
+                    <td colspan="3" class="empty">
+                      <div class="empty-state">
+                        <strong>Sin filas configuradas</strong>
+                        <span>Agrega las filas que apareceran en esta pantalla publica.</span>
+                      </div>
+                    </td>
+                  </tr>
+                }
+
+                @for (fila of filasPantalla(); track fila.branchId + '-' + fila.displayId + '-' + fila.queueId) {
+                  <tr>
+                    <td data-label="Fila">
+                      <strong>{{ fila.queueName }}</strong>
+                      <small>{{ item.name }}</small>
+                    </td>
+                    <td data-label="Sede">{{ fila.branchName }}</td>
+                    <td class="row-actions" data-label="Acciones">
+                      <button type="button" class="danger" [disabled]="guardando()" (click)="eliminarFilaPantalla(fila)">Quitar</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    @if (tabActiva() === 'instalacion') {
+      <section class="panel">
+        <header>
+          <div>
+            <p>Instalacion</p>
+            <h2>Ruta y paquete del dispositivo</h2>
+          </div>
+          <button type="button" class="secondary" (click)="copiarRutaInstalacion()">Copiar ruta</button>
+        </header>
+
+        <div class="info-grid">
+          <div>
+            <span>Ruta de instalacion</span>
+            <strong>{{ urlInstalacion() }}</strong>
+          </div>
+          <div>
+            <span>Secreto</span>
+            <strong>{{ item.hasDeviceSecret ? 'Configurado' : 'Pendiente' }}</strong>
+          </div>
+        </div>
+
+        @if (paqueteProvisionamiento(); as paquete) {
+          <section class="install-guide">
+            <div class="qr-card">
+              <img [src]="qrInstalacionDataUri(paquete)" alt="QR de instalacion del dispositivo" />
+              <strong>QR de instalacion</strong>
+              <span>Usalo solo durante la instalacion del equipo.</span>
+            </div>
+
+            <div class="install-main">
+              <label>
+                <span>Secreto de dispositivo</span>
+                <input type="text" readonly [value]="paquete.deviceSecret" />
+              </label>
+
+              <div class="package-actions">
+                <button type="button" class="secondary" (click)="copiarSecreto(paquete)">Copiar secreto</button>
+                <button type="button" class="secondary" (click)="copiarPaquete(paquete)">Copiar paquete</button>
+                <button type="button" class="ghost" (click)="cerrarPaquete()">Ocultar paquete</button>
+              </div>
+
+              <details class="technical-package">
+                <summary>Ver datos tecnicos del paquete</summary>
+                <pre>{{ crearTextoPaquete(paquete) }}</pre>
+              </details>
+            </div>
+          </section>
+        } @else {
+          <section class="empty-state empty-state--inline">
+            <strong>No hay paquete activo en pantalla</strong>
+            <span>Por seguridad el secreto solo se muestra al provisionar o regenerarlo. Puedes emitir un paquete nuevo desde Seguridad.</span>
+            <button type="button" class="secondary" (click)="cambiarTab('seguridad')">Ir a seguridad</button>
+          </section>
+        }
+
+        @if (textoCopiado()) {
+          <div class="message" role="status">{{ textoCopiado() }}</div>
+        }
+      </section>
+    }
+
+    @if (tabActiva() === 'seguridad') {
+      <section class="panel">
+        <header>
+          <div>
+            <p>Seguridad</p>
+            <h2>Secreto de dispositivo</h2>
+          </div>
+          <span [class]="item.hasDeviceSecret ? 'badge badge--ok' : 'badge badge--warning'">
+            {{ item.hasDeviceSecret ? 'Configurado' : 'Pendiente' }}
+          </span>
+        </header>
+
+        <form [formGroup]="rotacionForm" (ngSubmit)="regenerarSecreto()" class="record-form">
+          <section class="warning-box">
+            <strong>Rotar secreto</strong>
+            <span>El secreto anterior dejara de autenticar este dispositivo. El nuevo valor se muestra una sola vez en el paquete de instalacion.</span>
+          </section>
+
+          <label>
+            <span>Motivo</span>
+            <textarea formControlName="reason" rows="3" maxlength="300" placeholder="Cambio de equipo, reinstalacion o rotacion preventiva"></textarea>
+          </label>
+
+          <footer>
+            <span>Despues de rotar, instala el paquete nuevo en el equipo fisico.</span>
+            <button type="submit" class="danger" [disabled]="guardando()">
+              {{ guardando() ? 'Regenerando...' : 'Regenerar secreto' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    }
+
+    @if (tabActiva() === 'estado') {
+      <section class="panel">
+        <header>
+          <div>
+            <p>Estado operativo</p>
+            <h2>Conexion y heartbeat</h2>
+          </div>
+          <button type="button" class="secondary" (click)="cargarFicha()">Actualizar</button>
+        </header>
+
+        <div class="info-grid">
+          <div>
+            <span>Conexion</span>
+            <strong>{{ estadoConexion() }}</strong>
+          </div>
+          <div>
+            <span>Ultimo heartbeat</span>
+            <strong>{{ formatearUltimoHeartbeat() }}</strong>
+          </div>
+          <div>
+            <span>Fecha heartbeat</span>
+            <strong>{{ estadoOperativo()?.lastHeartbeatAt ? (estadoOperativo()?.lastHeartbeatAt | date:'short') : '-' }}</strong>
+          </div>
+          <div>
+            <span>Creado</span>
+            <strong>{{ item.createdAt | date:'short' }}</strong>
+          </div>
+        </div>
+
+        <section class="empty-state empty-state--inline">
+          <strong>Eventos recientes</strong>
+          <span>Los eventos operativos detallados siguen disponibles en Observabilidad y Auditoria.</span>
+          <a class="secondary link-button" routerLink="/operacion/observabilidad">Abrir observabilidad</a>
+        </section>
+      </section>
+    }
+  }
+
+  @if (modalConfirmacion(); as modal) {
+    <app-modal-mensaje
+      [tipo]="modal.tipo"
+      [titulo]="modal.titulo"
+      [mensaje]="modal.mensaje"
+      [detalles]="modal.detalles ?? []"
+      [textoConfirmar]="modal.textoConfirmar ?? 'Aceptar'"
+      [textoCancelar]="modal.textoCancelar ?? 'Cancelar'"
+      [mostrarCancelar]="modal.mostrarCancelar ?? false"
+      (confirmar)="confirmarModalConfirmacion()"
+      (cancelar)="cerrarModalConfirmacion()"
+      (cerrar)="cerrarModalConfirmacion()" />
+  }
+</section>

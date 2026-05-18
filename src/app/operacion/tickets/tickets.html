@@ -1,0 +1,870 @@
+<section class="tickets">
+  <header class="page-header">
+    <div>
+      <p>Operacion de tickets</p>
+      <h1>Tickets</h1>
+      <span>Bandeja de atencion, detalle del ticket, sesiones activas e historico operativo.</span>
+    </div>
+    <div class="header-actions">
+      <span class="summary-chip">{{ totalEspera() }} en espera</span>
+      <span class="summary-chip">{{ totalMetricas() }} historicos</span>
+      <span [class]="claseRealtime()">{{ estadoRealtime() }}</span>
+    </div>
+  </header>
+
+  <app-mostrar-errores [errores]="errores()" />
+
+  @if (mensaje()) {
+    <div class="message" role="status">{{ mensaje() }}</div>
+  }
+
+  <section class="context-bar">
+    <article>
+      <span>Sede de trabajo</span>
+      <strong>{{ sedeContexto() }}</strong>
+    </article>
+    <article>
+      <span>Ventanilla</span>
+      <strong>{{ sesionContexto() }}</strong>
+    </article>
+    <article>
+      <span>Ticket seleccionado</span>
+      <strong>{{ detalle()?.issuedCode ?? 'Sin ticket' }}</strong>
+    </article>
+    <article>
+      <span>Estado ticket</span>
+      <strong>{{ detalle()?.currentStatusName ?? 'Pendiente de seleccion' }}</strong>
+    </article>
+  </section>
+
+  <nav class="view-tabs" aria-label="Vistas de tickets">
+    @if (puedeEmitirRecepcion()) {
+      <button
+        type="button"
+        [class.tab--active]="vistaActiva() === 'EMITIR'"
+        (click)="cambiarVista('EMITIR')">
+        Emitir recepcion
+      </button>
+    }
+    <button
+      type="button"
+      [class.tab--active]="vistaActiva() === 'BANDEJA'"
+      (click)="cambiarVista('BANDEJA')">
+      Bandeja
+    </button>
+    @if (puedeGestionarSesiones()) {
+      <button
+        type="button"
+        [class.tab--active]="vistaActiva() === 'SESIONES'"
+        (click)="cambiarVista('SESIONES')">
+        Sesiones
+      </button>
+    }
+    <button
+      type="button"
+      [class.tab--active]="vistaActiva() === 'HISTORICO'"
+      (click)="cambiarVista('HISTORICO')">
+      Bandeja general
+    </button>
+  </nav>
+
+  @if (vistaActiva() === 'EMITIR' && puedeEmitirRecepcion()) {
+    <section class="issue-layout">
+      <article class="panel issue-panel">
+        <header>
+          <div>
+            <p>Recepcion</p>
+            <h2>Emitir ticket asistido</h2>
+            <span>Registra al cliente desde meson y deja el ticket en espera para la fila correspondiente.</span>
+          </div>
+          <span class="status-pill">Origen recepcion</span>
+        </header>
+
+        <form [formGroup]="emisionForm" (ngSubmit)="emitirTicketRecepcion()" class="issue-form">
+          <section class="issue-service-card">
+            <div class="field">
+              <span>Sede</span>
+              <app-select-buscador
+                formControlName="branchId"
+                [options]="sucursales()"
+                placeholder="Selecciona sede"
+                searchPlaceholder="Buscar sede..."
+                emptyText="Sin sedes"
+                [loading]="cargandoOpciones()"
+                [searchMode]="true" />
+            </div>
+
+            <div class="field wide">
+              <span>Fila y servicio</span>
+              <app-select-buscador
+                formControlName="queueServiceId"
+                [options]="destinosEmision()"
+                placeholder="Selecciona servicio disponible"
+                searchPlaceholder="Buscar fila o servicio..."
+                emptyText="Sin servicios disponibles"
+                [loading]="cargandoDestinosEmision()"
+                [searchMode]="true" />
+            </div>
+
+            <div class="field">
+              <span>Prioridad</span>
+              <app-select-buscador
+                formControlName="priorityId"
+                [options]="prioridades()"
+                placeholder="Normal por defecto"
+                searchPlaceholder="Buscar prioridad..."
+                emptyText="Sin prioridades"
+                [loading]="cargandoOpciones()" />
+              @if (!destinoEmisionSeleccionado()) {
+                <small>Selecciona fila y servicio para validar la prioridad.</small>
+              } @else if (prioridadEmisionDeshabilitada()) {
+                <small>La fila seleccionada no permite prioridad especial.</small>
+              } @else {
+                <small>Usa prioridad especial solo si corresponde por protocolo.</small>
+              }
+            </div>
+          </section>
+
+          <section class="issue-customer-card">
+            <label>
+              <span>Nombre del cliente</span>
+              <input
+                type="text"
+                formControlName="customerName"
+                maxlength="120"
+                autocomplete="name"
+                placeholder="Ej: Maria Gonzalez" />
+              @if (emisionForm.controls.customerName.invalid && emisionForm.controls.customerName.touched) {
+                <small>El nombre es obligatorio.</small>
+              }
+            </label>
+
+            <label>
+              <span>Documento</span>
+              <input
+                type="text"
+                formControlName="customerDocument"
+                maxlength="30"
+                autocomplete="off"
+                inputmode="text"
+                placeholder="Ej: 12345678-9" />
+              @if (emisionForm.controls.customerDocument.invalid && emisionForm.controls.customerDocument.touched) {
+                <small>Usa solo letras, numeros y guiones.</small>
+              }
+            </label>
+          </section>
+
+          <div class="issue-actions">
+            <button
+              type="submit"
+              class="primary"
+              [disabled]="emitiendoRecepcion() || cargandoDestinosEmision()">
+              {{ emitiendoRecepcion() ? 'Emitiendo...' : 'Emitir ticket' }}
+            </button>
+            <button type="button" class="ghost" [disabled]="emitiendoRecepcion()" (click)="limpiarEmisionRecepcion()">
+              Limpiar
+            </button>
+          </div>
+        </form>
+      </article>
+
+      <aside class="panel issue-summary-panel">
+        <header>
+          <div>
+            <p>Control operativo</p>
+            <h2>Resumen de emision</h2>
+          </div>
+        </header>
+
+        @if (destinoEmisionSeleccionado(); as destinoEmision) {
+          <dl class="issue-summary-list">
+            <div>
+              <dt>Sede</dt>
+              <dd>{{ etiquetaOpcion(sucursales(), destinoEmision.branchId) }}</dd>
+            </div>
+            <div>
+              <dt>Fila</dt>
+              <dd>{{ destinoEmision.queueName }}</dd>
+            </div>
+            <div>
+              <dt>Servicio</dt>
+              <dd>{{ destinoEmision.serviceName }}</dd>
+            </div>
+            <div>
+              <dt>Prioridad especial</dt>
+              <dd>{{ destinoEmision.allowPriority ? 'Permitida' : 'No permitida' }}</dd>
+            </div>
+          </dl>
+        } @else {
+          <div class="empty-state empty-state--panel">
+            <strong>Selecciona un servicio</strong>
+            <span>El resumen mostrara la fila, servicio y reglas antes de emitir.</span>
+          </div>
+        }
+
+        @if (ticketEmitidoRecepcion(); as ticketEmitido) {
+          <section class="issued-ticket-card" aria-live="polite">
+            <span>Ticket emitido</span>
+            <strong>{{ ticketEmitido.issuedCode }}</strong>
+            <small>{{ ticketEmitido.queueName }} - {{ ticketEmitido.serviceName }}</small>
+            <div class="issued-ticket-card__actions">
+              <button type="button" class="secondary" (click)="verTicketEmitidoRecepcion()">Ver en bandeja</button>
+            </div>
+          </section>
+        }
+      </aside>
+    </section>
+  }
+
+  @if (vistaActiva() === 'BANDEJA') {
+    <section class="work-grid">
+      <article class="panel waiting-panel">
+        <header>
+          <div>
+            <p>Bandeja</p>
+            <h2>Tickets en espera</h2>
+          </div>
+          <strong>{{ totalEspera() }} tickets</strong>
+        </header>
+
+        <form [formGroup]="filtrosEsperaForm" (ngSubmit)="buscarEspera()" class="filters filters--compact">
+          <div class="field">
+            <span>Sede</span>
+            <app-select-buscador
+              formControlName="branchId"
+              [options]="sucursales()"
+              placeholder="Todas"
+              searchPlaceholder="Buscar sede..."
+              emptyText="Sin sedes"
+              [loading]="cargandoOpciones()"
+              [searchMode]="true" />
+          </div>
+
+          <div class="field">
+            <span>Fila</span>
+            <app-select-buscador
+              formControlName="queueId"
+              [options]="filasEspera()"
+              placeholder="Todas"
+              searchPlaceholder="Buscar fila..."
+              emptyText="Sin filas"
+              [loading]="cargandoOpciones()"
+              [searchMode]="true" />
+          </div>
+
+          <div class="field">
+            <span>Servicio</span>
+            <app-select-buscador
+              formControlName="serviceId"
+              [options]="servicios()"
+              placeholder="Todos"
+              searchPlaceholder="Buscar servicio..."
+              emptyText="Sin servicios"
+              [loading]="cargandoOpciones()"
+              [searchMode]="true" />
+          </div>
+
+          <div class="field">
+            <span>Prioridad</span>
+            <app-select-buscador
+              formControlName="priorityId"
+              [options]="prioridades()"
+              placeholder="Todas"
+              searchPlaceholder="Buscar prioridad..."
+              emptyText="Sin prioridades"
+              [loading]="cargandoOpciones()" />
+          </div>
+
+          <div class="field">
+            <span>Origen</span>
+            <app-select-buscador
+              formControlName="sourceId"
+              [options]="origenes()"
+              placeholder="Todos"
+              searchPlaceholder="Buscar origen..."
+              emptyText="Sin origenes"
+              [loading]="cargandoOpciones()" />
+          </div>
+
+          <div class="actions">
+            <button type="submit" class="secondary" [disabled]="cargandoOpciones()">Buscar</button>
+            <button type="button" class="ghost" (click)="limpiarEspera()">Limpiar</button>
+          </div>
+        </form>
+
+        @if (avisoInicioDesdeLista(); as avisoInicio) {
+          <div class="inline-guidance">
+            <strong>Regla de flujo</strong>
+            <span>{{ avisoInicio }}</span>
+          </div>
+        }
+
+        <div class="ticket-list">
+          @if (!cargandoEspera() && ticketsEspera().length === 0) {
+            <div class="empty-state">
+              <strong>Sin tickets en espera</strong>
+              <span>La cola no tiene tickets pendientes con estos filtros.</span>
+            </div>
+          }
+
+          @for (ticket of ticketsEspera(); track ticket.ticketId) {
+            <article class="ticket-card" [class.ticket-card--selected]="detalle()?.ticketId === ticket.ticketId">
+              <button type="button" class="ticket-card__main" (click)="seleccionarTicket(ticket.ticketId, ticket.issuedCode)">
+                <span class="ticket-code">{{ ticket.issuedCode }}</span>
+                <span>{{ ticket.queueName }} / {{ ticket.serviceName }}</span>
+                <small>{{ ticket.issuedAt | date:'short' }} - posicion {{ ticket.positionInQueue }}</small>
+              </button>
+              <div class="ticket-card__meta">
+                <span class="badge">{{ ticket.priorityName }}</span>
+                <small>{{ ticket.sourceName }}</small>
+              </div>
+              <div class="ticket-card__actions">
+                <button type="button" class="secondary" (click)="seleccionarTicket(ticket.ticketId, ticket.issuedCode)">Ver detalle</button>
+                <button type="button" class="danger" [disabled]="ejecutando()" (click)="cancelarTicket(ticket)">Cancelar</button>
+              </div>
+            </article>
+          }
+        </div>
+
+        <footer class="pagination">
+          @if (cargandoEspera()) {
+            <span>Cargando...</span>
+          } @else {
+            <span>Pagina {{ paginaEspera() }} de {{ paginasEspera() || 1 }}</span>
+          }
+          <div>
+            <button type="button" class="ghost" [disabled]="paginaEspera() <= 1" (click)="paginaAnteriorEspera()">Anterior</button>
+            <button type="button" class="ghost" [disabled]="paginaEspera() >= paginasEspera()" (click)="paginaSiguienteEspera()">Siguiente</button>
+          </div>
+        </footer>
+      </article>
+
+      <article class="panel detail-panel">
+        <header>
+          <div>
+            <p>Ticket seleccionado</p>
+            <h2>{{ detalle()?.issuedCode ?? 'Detalle y acciones' }}</h2>
+          </div>
+          @if (detalle(); as ticket) {
+            <span class="status-pill">{{ ticket.currentStatusName }}</span>
+          } @else {
+            <span class="status-pill muted">Sin ticket</span>
+          }
+        </header>
+
+        <form [formGroup]="detalleForm" (ngSubmit)="buscarDetalle()" class="lookup">
+          <label>
+            <span>Buscar por codigo</span>
+            <input
+              type="text"
+              formControlName="ticketCode"
+              list="tickets-codigos"
+              autocomplete="off"
+              placeholder="Ej: A-001" />
+            <datalist id="tickets-codigos">
+              @for (opcion of opcionesTicketBusqueda(); track opcion.codigo) {
+                <option [value]="opcion.codigo">{{ opcion.descripcion }}</option>
+              }
+            </datalist>
+          </label>
+          <button type="submit" class="secondary" [disabled]="cargandoDetalle()">Buscar</button>
+        </form>
+
+        <form [formGroup]="accionForm" class="action-form">
+          <section class="operation-context">
+            <div class="field">
+              <span>Ventanilla para operar</span>
+              <app-select-buscador
+                formControlName="counterSessionId"
+                [options]="sesionesAtencionOpciones()"
+                placeholder="Selecciona una ventanilla activa"
+                searchPlaceholder="Buscar ventanilla..."
+                emptyText="Sin sesiones activas"
+                [loading]="cargandoSesionesActivas()"
+                [searchMode]="true" />
+            </div>
+
+            <button type="button" class="ghost" (click)="usarSesionActual()">Usar actual</button>
+
+            <div class="field">
+              <span>Sede de atencion</span>
+              <app-select-buscador
+                formControlName="branchId"
+                [options]="sucursales()"
+                placeholder="Selecciona sede"
+                searchPlaceholder="Buscar sede..."
+                emptyText="Sin sedes"
+                [loading]="cargandoOpciones()"
+                [searchMode]="true" />
+            </div>
+          </section>
+
+          @if (sesionAccionSeleccionada(); as sesionAccion) {
+            <div class="session-context">
+              <span>Ventanilla seleccionada</span>
+              <strong>{{ sesionAccion.counterName }}</strong>
+              <small>{{ sesionAccion.branchName }} - {{ sesionAccion.staffDisplayName }}</small>
+            </div>
+          } @else if (sesionModulo(); as sesionLocal) {
+            <div class="session-context">
+              <span>Sesion local</span>
+              <strong>{{ descripcionSesionLocal(sesionLocal) }}</strong>
+              <small>Se usara automaticamente mientras siga abierta.</small>
+            </div>
+          }
+
+          @if (detalle(); as ticket) {
+            <dl class="ticket-summary">
+              <div>
+                <dt>Codigo</dt>
+                <dd>{{ ticket.issuedCode }}</dd>
+              </div>
+              <div>
+                <dt>Estado</dt>
+                <dd>{{ ticket.currentStatusName }}</dd>
+              </div>
+              <div>
+                <dt>Fila</dt>
+                <dd>{{ etiquetaOpcion(filasEspera(), ticket.queueId) }}</dd>
+              </div>
+              <div>
+                <dt>Servicio</dt>
+                <dd>{{ etiquetaOpcion(servicios(), ticket.serviceId) }}</dd>
+              </div>
+              <div>
+                <dt>Emitido</dt>
+                <dd>{{ ticket.issuedAt | date:'short' }}</dd>
+              </div>
+              <div>
+                <dt>Llamado</dt>
+                <dd>{{ ticket.firstCalledAt ? (ticket.firstCalledAt | date:'short') : '-' }}</dd>
+              </div>
+            </dl>
+
+            <section class="actions-panel">
+              <header>
+                <div>
+                  <p>Acciones</p>
+                  <h3>Flujo del ticket</h3>
+                </div>
+              </header>
+
+              <div class="button-grid">
+                <button
+                  type="button"
+                  class="primary"
+                  [disabled]="ejecutando() || !ticketLlamado(ticket)"
+                  [title]="motivoIniciarDetalle(ticket)"
+                  (click)="iniciarServicio()">
+                  Iniciar atencion
+                </button>
+                <button type="button" class="secondary" [disabled]="ejecutando() || !ticketEnAtencion(ticket)" (click)="completarTicket()">Completar</button>
+                <button type="button" class="ghost" [disabled]="ejecutando() || !ticketLlamado(ticket)" (click)="marcarNoShow()">No se presento</button>
+                <button type="button" class="danger" [disabled]="ejecutando() || ticketCerrado(ticket)" (click)="cancelarTicket()">Cancelar</button>
+              </div>
+            </section>
+
+            <section class="transfer-section">
+              <div class="field wide">
+                <span>Destino transferencia</span>
+                <app-select-buscador
+                  formControlName="toQueueServiceId"
+                  [options]="destinosTransferenciaDisponibles()"
+                  placeholder="Selecciona fila y servicio"
+                  searchPlaceholder="Buscar destino..."
+                  emptyText="Sin destinos disponibles"
+                  [loading]="cargandoDestinosTransferencia()"
+                  [searchMode]="true" />
+              </div>
+
+              @if (destinoTransferenciaSeleccionado(); as destino) {
+                <div class="transfer-preview">
+                  <span>Destino</span>
+                  <strong>{{ destino.queueName }}</strong>
+                  <small>{{ destino.serviceName }}</small>
+                </div>
+              }
+
+              <button
+                type="button"
+                class="secondary"
+                [disabled]="ejecutando() || !ticketTransferible(ticket) || cargandoDestinosTransferencia()"
+                (click)="transferirTicket()">
+                {{ cargandoDestinosTransferencia() ? 'Cargando destinos...' : 'Transferir' }}
+              </button>
+            </section>
+
+            <div class="notes-grid">
+              <label>
+                <span>Notas cierre</span>
+                <textarea rows="3" formControlName="notes"></textarea>
+              </label>
+
+              <label>
+                <span>Motivo no-show, cancelacion o transferencia</span>
+                <textarea rows="3" formControlName="reason"></textarea>
+              </label>
+            </div>
+
+            <section class="timeline-section">
+              <header>
+                <div>
+                  <p>Historial</p>
+                  <h3>Linea de tiempo</h3>
+                </div>
+                @if (cargandoTimeline()) {
+                  <span>Cargando...</span>
+                } @else {
+                  <span>{{ timeline()?.events?.length ?? 0 }} eventos</span>
+                }
+              </header>
+
+              @if (timeline(); as historial) {
+                <ol class="timeline-list">
+                  @for (evento of historial.events; track $index) {
+                    <li>
+                      <time>{{ evento.occurredAt | date:'short' }}</time>
+                      <div>
+                        <strong>{{ evento.title }}</strong>
+                        <span>{{ descripcionEvento(evento) }}</span>
+                        @if (detalleEvento(evento); as detalleEventoTexto) {
+                          <small>{{ detalleEventoTexto }}</small>
+                        }
+                      </div>
+                    </li>
+                  }
+                </ol>
+              } @else if (!cargandoTimeline()) {
+                <div class="empty-state empty-state--panel">
+                  <strong>Sin historial cargado</strong>
+                  <span>Selecciona un ticket para ver estados, llamados y transferencias.</span>
+                </div>
+              }
+            </section>
+          } @else {
+            <div class="empty-state empty-state--panel">
+              <strong>Selecciona un ticket</strong>
+              <span>Usa la bandeja de espera o busca por codigo para revisar el flujo completo.</span>
+            </div>
+          }
+        </form>
+      </article>
+    </section>
+  }
+
+  @if (vistaActiva() === 'SESIONES' && puedeGestionarSesiones()) {
+    <article class="panel sessions-panel">
+      <header>
+        <div>
+          <p>Supervision</p>
+          <h2>Sesiones activas</h2>
+        </div>
+        <strong>{{ sesionesActivas().length }} abiertas</strong>
+      </header>
+
+      <form [formGroup]="sesionesForm" (ngSubmit)="buscarSesionesActivas()" class="filters session-filters">
+        <div class="field">
+          <span>Sede</span>
+          <app-select-buscador
+            formControlName="branchId"
+            [options]="sucursales()"
+            placeholder="Todas"
+            searchPlaceholder="Buscar sede..."
+            emptyText="Sin sedes"
+            [loading]="cargandoOpciones()"
+            [searchMode]="true" />
+        </div>
+
+        <label class="wide">
+          <span>Motivo cierre forzado</span>
+          <textarea formControlName="reason" rows="2" placeholder="Opcional: equipo bloqueado, abandono de modulo, cierre operacional"></textarea>
+        </label>
+
+        <div class="actions">
+          <button type="submit" class="secondary" [disabled]="cargandoSesionesActivas()">Actualizar</button>
+          <button type="button" class="ghost" (click)="limpiarSesionesActivas()">Limpiar</button>
+        </div>
+      </form>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ventanilla</th>
+              <th>Sede</th>
+              <th>Funcionario</th>
+              <th>Abierta</th>
+              <th>Estado</th>
+              <th>Ticket actual</th>
+              <th class="actions-col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (!cargandoSesionesActivas() && sesionesActivas().length === 0) {
+              <tr>
+                <td colspan="7" class="empty">
+                  <div class="empty-state empty-state--table">
+                    <strong>Sin sesiones activas</strong>
+                    <span>No hay ventanillas abiertas para el filtro seleccionado.</span>
+                  </div>
+                </td>
+              </tr>
+            }
+
+            @for (sesion of sesionesActivas(); track sesion.counterSessionId) {
+              <tr>
+                <td><strong>{{ sesion.counterName }}</strong></td>
+                <td>{{ sesion.branchName }}</td>
+                <td>{{ sesion.staffDisplayName }}</td>
+                <td>{{ sesion.startedAt | date:'short' }} - {{ sesion.openMinutes }} min</td>
+                <td>
+                  <span [class]="sesion.isPaused ? 'badge badge--warning' : 'badge badge--ok'">
+                    {{ sesion.isPaused ? ('Pausada: ' + (sesion.pauseReasonName ?? '-')) : 'Activa' }}
+                  </span>
+                </td>
+                <td>
+                  @if (sesion.currentTicket; as ticketSesion) {
+                    <button type="button" class="link-button" (click)="seleccionarTicket(ticketSesion.ticketId, ticketSesion.issuedCode); cambiarVista('BANDEJA')">
+                      {{ ticketSesion.issuedCode }}
+                    </button>
+                    <small>{{ ticketSesion.currentStatusName }}</small>
+                  } @else {
+                    -
+                  }
+                </td>
+                <td class="row-actions">
+                  <button type="button" class="danger" [disabled]="ejecutando()" (click)="forzarCierreSesion(sesion)">
+                    Cerrar forzado
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </article>
+  }
+
+  @if (vistaActiva() === 'HISTORICO') {
+    <article class="panel metrics-panel">
+      <header>
+        <div>
+          <p>Seguimiento</p>
+          <h2>Bandeja general de tickets</h2>
+          <span>Consulta tickets abiertos, atendidos, ausentes, cancelados y transferidos con filtros operativos.</span>
+        </div>
+        <div class="panel-actions">
+          <strong>{{ totalMetricas() }} registros</strong>
+          @if (puedeExportarMetricas()) {
+            <button
+              type="button"
+              class="primary"
+              [disabled]="exportandoMetricas() || cargandoMetricas()"
+              (click)="exportarHistoricoExcel()">
+              {{ exportandoMetricas() ? 'Generando...' : 'Exportar Excel' }}
+            </button>
+          }
+        </div>
+      </header>
+
+      <form [formGroup]="filtrosMetricasForm" (ngSubmit)="buscarMetricas()" class="filters metrics-filters">
+        <label class="wide">
+          <span>Buscar</span>
+          <input
+            type="search"
+            formControlName="search"
+            placeholder="Ticket, cliente, documento, sede, fila, servicio o estado" />
+        </label>
+
+        <div class="field">
+          <span>Sede</span>
+          <app-select-buscador
+            formControlName="branchId"
+            [options]="sucursales()"
+            placeholder="Todas"
+            searchPlaceholder="Buscar sede..."
+            emptyText="Sin sedes"
+            [loading]="cargandoOpciones()"
+            [searchMode]="true" />
+        </div>
+
+        <div class="field">
+          <span>Fila</span>
+          <app-select-buscador
+            formControlName="queueId"
+            [options]="filasMetricas()"
+            placeholder="Todas"
+            searchPlaceholder="Buscar fila..."
+            emptyText="Sin filas"
+            [loading]="cargandoOpciones()"
+            [searchMode]="true" />
+        </div>
+
+        <div class="field">
+          <span>Servicio</span>
+          <app-select-buscador
+            formControlName="serviceId"
+            [options]="servicios()"
+            placeholder="Todos"
+            searchPlaceholder="Buscar servicio..."
+            emptyText="Sin servicios"
+            [loading]="cargandoOpciones()"
+            [searchMode]="true" />
+        </div>
+
+        <div class="field">
+          <span>Prioridad</span>
+          <app-select-buscador
+            formControlName="priorityId"
+            [options]="prioridades()"
+            placeholder="Todas"
+            searchPlaceholder="Buscar prioridad..."
+            emptyText="Sin prioridades"
+            [loading]="cargandoOpciones()" />
+        </div>
+
+        <div class="field">
+          <span>Estado</span>
+          <app-select-buscador
+            formControlName="statusId"
+            [options]="estados()"
+            placeholder="Todos"
+            searchPlaceholder="Buscar estado..."
+            emptyText="Sin estados"
+            [loading]="cargandoOpciones()" />
+        </div>
+
+        <div class="field">
+          <span>Origen</span>
+          <app-select-buscador
+            formControlName="sourceId"
+            [options]="origenes()"
+            placeholder="Todos"
+            searchPlaceholder="Buscar origen..."
+            emptyText="Sin origenes"
+            [loading]="cargandoOpciones()" />
+        </div>
+
+        <div class="field">
+          <span>Funcionario</span>
+          <app-select-buscador
+            formControlName="staffId"
+            [options]="funcionariosMetricas()"
+            placeholder="Todos"
+            searchPlaceholder="Buscar funcionario..."
+            emptyText="Sin funcionarios"
+            [loading]="cargandoOpciones()"
+            [searchMode]="true" />
+        </div>
+
+        <label>
+          <span>Desde</span>
+          <input type="date" formControlName="ticketDateFrom" />
+        </label>
+
+        <label>
+          <span>Hasta</span>
+          <input type="date" formControlName="ticketDateTo" />
+        </label>
+
+        <div class="actions">
+          <button type="submit" class="secondary" [disabled]="cargandoOpciones()">Buscar</button>
+          <button type="button" class="ghost" (click)="limpiarMetricas()">Limpiar</button>
+          @if (puedeExportarMetricas()) {
+            <button
+              type="button"
+              class="ghost"
+              [disabled]="exportandoMetricas() || cargandoMetricas()"
+              (click)="exportarHistoricoExcel()">
+              Excel
+            </button>
+          }
+        </div>
+      </form>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Cliente</th>
+              <th>Documento</th>
+              <th>Sede</th>
+              <th>Fila</th>
+              <th>Servicio</th>
+              <th>Prioridad</th>
+              <th>Estado</th>
+              <th>Origen</th>
+              <th>Emitido</th>
+              <th>Llamado</th>
+              <th>Espera</th>
+              <th>Atencion</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (!cargandoMetricas() && metricas().length === 0) {
+              <tr>
+                <td colspan="14" class="empty">
+                  <div class="empty-state empty-state--table">
+                    <strong>Sin tickets para mostrar</strong>
+                    <span>No encontramos tickets con estos filtros. Ajusta fechas, estado o texto de busqueda.</span>
+                  </div>
+                </td>
+              </tr>
+            }
+
+            @for (metrica of metricas(); track metrica.ticketId) {
+              <tr>
+                <td>
+                  <button type="button" class="link-button" (click)="seleccionarTicket(metrica.ticketId, metrica.issuedCode); cambiarVista('BANDEJA')">
+                    {{ metrica.issuedCode }}
+                  </button>
+                </td>
+                <td>{{ metrica.customerName || '-' }}</td>
+                <td>{{ metrica.customerDocument || '-' }}</td>
+                <td>{{ metrica.branchName }}</td>
+                <td>{{ metrica.queueName }}</td>
+                <td>{{ metrica.serviceName }}</td>
+                <td>{{ metrica.priorityName }}</td>
+                <td><span class="badge">{{ metrica.statusName }}</span></td>
+                <td>{{ metrica.sourceName }}</td>
+                <td>{{ metrica.issuedAt | date:'short' }}</td>
+                <td>{{ metrica.firstCalledAt ? (metrica.firstCalledAt | date:'short') : '-' }}</td>
+                <td>{{ formatearDuracion(metrica.waitingSeconds) }}</td>
+                <td>{{ formatearDuracion(metrica.serviceSeconds) }}</td>
+                <td>{{ formatearDuracion(metrica.totalSeconds) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <footer class="pagination">
+        @if (cargandoMetricas()) {
+          <span>Cargando...</span>
+        } @else {
+          <span>Pagina {{ paginaMetricas() }} de {{ paginasMetricas() || 1 }}</span>
+        }
+        <div>
+          <button type="button" class="ghost" [disabled]="paginaMetricas() <= 1" (click)="paginaAnteriorMetricas()">Anterior</button>
+          <button type="button" class="ghost" [disabled]="paginaMetricas() >= paginasMetricas()" (click)="paginaSiguienteMetricas()">Siguiente</button>
+        </div>
+      </footer>
+    </article>
+  }
+
+  @if (modalTickets(); as modal) {
+    <app-modal-mensaje
+      [tipo]="modal.tipo"
+      [titulo]="modal.titulo"
+      [mensaje]="modal.mensaje"
+      [detalles]="modal.detalles ?? []"
+      [textoConfirmar]="modal.textoConfirmar ?? 'Aceptar'"
+      [textoCancelar]="modal.textoCancelar ?? 'Cancelar'"
+      [mostrarCancelar]="modal.mostrarCancelar ?? false"
+      (confirmar)="confirmarModalTickets()"
+      (cancelar)="cerrarModalTickets()"
+      (cerrar)="cerrarModalTickets()" />
+  }
+</section>

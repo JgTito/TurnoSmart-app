@@ -1,0 +1,314 @@
+<section class="public-display">
+  @if (!sesionDispositivo()) {
+    <section class="display-login">
+      <div class="login-intro">
+        <span>TurnoSmart</span>
+        <h1>Pantalla publica</h1>
+        <p>Conecta el dispositivo de sala para mostrar llamados en tiempo real.</p>
+      </div>
+
+      <form [formGroup]="dispositivoForm" (ngSubmit)="loginDispositivo()" class="login-card">
+        <div>
+          <span class="label-kicker">Conexion</span>
+          <h2>Autenticar pantalla</h2>
+        </div>
+
+        <app-mostrar-errores [errores]="errores()" />
+
+        <section class="install-import" aria-label="Importar paquete de instalacion">
+          <div>
+            <strong>Instalacion rapida</strong>
+            <span>Escanea el QR, sube una imagen, importa el JSON o pega el enlace de instalacion para autollenar las credenciales.</span>
+          </div>
+
+          @if (qrSoportado()) {
+            <div class="qr-actions">
+              <button type="button" class="btn btn-light" [disabled]="leyendoQr()" (click)="iniciarLectorQr()">
+                {{ lectorQrActivo() ? 'Leyendo QR...' : 'Escanear QR con camara' }}
+              </button>
+              <label class="btn btn-light file-button">
+                Leer imagen QR
+                <input type="file" accept="image/*" (change)="importarQrInstalacion($event)" />
+              </label>
+            </div>
+          } @else {
+            <div class="qr-fallback">
+              <strong>Lectura QR no disponible</strong>
+              <span>Este navegador no permite leer QR automaticamente. Usa el archivo JSON, el enlace o pega el payload.</span>
+            </div>
+          }
+
+          @if (lectorQrActivo()) {
+            <section class="qr-reader" aria-label="Lector QR de instalacion">
+              <video #qrVideoPantalla muted playsinline></video>
+              <div>
+                <strong>{{ mensajeQr() || 'Apunta la camara al QR' }}</strong>
+                <span>El codigo y secreto se cargaran apenas detectemos el QR.</span>
+                <button type="button" class="btn btn-light" (click)="detenerLectorQr()">Cancelar lectura</button>
+              </div>
+            </section>
+          }
+
+          <textarea
+            #paqueteInstalacionPantalla
+            rows="3"
+            placeholder="Pega aqui el paquete JSON, enlace de instalacion o texto del QR"></textarea>
+          <div class="login-actions">
+            <button type="button" class="btn btn-light" (click)="cargarPaqueteInstalacion(paqueteInstalacionPantalla.value)">
+              Usar paquete
+            </button>
+            <label class="btn btn-light file-button">
+              Importar archivo
+              <input type="file" accept=".json,application/json,text/plain" (change)="importarPaqueteInstalacion($event)" />
+            </label>
+          </div>
+        </section>
+
+        <label>
+          <span>Codigo de pantalla</span>
+          <input type="text" formControlName="code" maxlength="40" autocomplete="username" placeholder="DISPLAY-DEMO-01" />
+          @if (dispositivoControl('code').touched && dispositivoControl('code').hasError('required')) {
+            <small class="error">Ingresa el codigo del dispositivo.</small>
+          }
+        </label>
+
+        <label>
+          <span>Secreto de pantalla</span>
+          <input type="password" formControlName="secret" maxlength="200" autocomplete="current-password" />
+          @if (dispositivoControl('secret').touched && dispositivoControl('secret').hasError('required')) {
+            <small class="error">Ingresa el secreto del dispositivo.</small>
+          }
+          @if (dispositivoControl('secret').touched && dispositivoControl('secret').hasError('minlength')) {
+            <small class="error">Debe tener al menos 8 caracteres.</small>
+          }
+        </label>
+
+        <button type="submit" class="btn btn-primary" [disabled]="autenticandoDispositivo()">
+          {{ autenticandoDispositivo() ? 'Conectando...' : 'Conectar pantalla' }}
+        </button>
+      </form>
+    </section>
+  } @else {
+    <section class="display-wall">
+      <header class="wall-top">
+        <div class="wall-title">
+          <span>TurnoSmart</span>
+          <strong>{{ tituloPantalla() }}</strong>
+          <small>{{ subtituloPantalla() }}</small>
+        </div>
+
+        <div class="wall-status">
+          <span [class]="claseConexionDispositivo()">{{ estadoConexion() }}</span>
+          <span class="status" [class.status-sound]="sonidoHabilitado()">
+            {{ sonidoHabilitado() ? 'Sonido activo' : 'Sonido apagado' }}
+          </span>
+        </div>
+
+        <div class="wall-actions" aria-label="Controles de pantalla">
+          <button type="button" class="btn btn-light" (click)="alternarPanelDispositivo()">
+            {{ panelDispositivoAbierto() ? 'Ocultar datos' : 'Datos de pantalla' }}
+          </button>
+          <button type="button" class="btn btn-primary" (click)="alternarPantallaCompleta()">
+            {{ pantallaCompletaActiva() ? 'Salir de pantalla completa' : 'Pantalla completa' }}
+          </button>
+          @if (pantallaDegradada()) {
+            <button type="button" class="btn btn-primary" (click)="reintentarConexion()" [disabled]="estadoConexionDispositivo() === 'retrying'">
+              {{ estadoConexionDispositivo() === 'retrying' ? 'Reintentando...' : 'Reintentar' }}
+            </button>
+          }
+          <button type="button" class="btn btn-primary" (click)="buscar()" [disabled]="cargandoLlamados() || !pantallaOperativa()">Buscar</button>
+          <button type="button" class="btn btn-light" (click)="actualizar()" [disabled]="cargandoLlamados() || !pantallaOperativa()">Actualizar</button>
+          <button type="button" class="btn btn-light" (click)="activarSonido()" [disabled]="sonidoHabilitado()">
+            {{ sonidoHabilitado() ? 'Sonido activo' : 'Activar sonido' }}
+          </button>
+          <button type="button" class="btn btn-light" (click)="limpiar()">Limpiar</button>
+        </div>
+      </header>
+
+      @if (panelDispositivoAbierto()) {
+        <section class="device-panel top-device-panel" aria-label="Datos tecnicos de la pantalla">
+          @if (sesionDispositivo(); as sesion) {
+            <dl class="device-summary">
+              <div>
+                <dt>Pantalla</dt>
+                <dd>{{ sesion.name }}</dd>
+              </div>
+              <div>
+                <dt>Codigo</dt>
+                <dd>{{ sesion.code }}</dd>
+              </div>
+              <div>
+                <dt>Sucursal</dt>
+                <dd>{{ sesion.branchName }}</dd>
+              </div>
+              <div>
+                <dt>Expira</dt>
+                <dd>{{ sesion.expiresAt | date:'short' }}</dd>
+              </div>
+              <div>
+                <dt>Conexion</dt>
+                <dd>{{ textoReintentoConexion() }}</dd>
+              </div>
+            </dl>
+            <button type="button" class="btn btn-danger" (click)="cerrarSesionDispositivo()">Cerrar sesion de pantalla</button>
+          }
+        </section>
+      }
+
+      <app-mostrar-errores [errores]="errores()" />
+
+      @if (mensaje()) {
+        <div class="signal" [class.signal-new]="mensajeEsNuevoLlamado()" role="status" aria-live="polite">
+          <strong>{{ mensajeEsNuevoLlamado() ? 'Nuevo llamado' : 'Estado de pantalla' }}</strong>
+          <span>{{ mensaje() }}</span>
+        </div>
+      }
+
+      @if (pantallaDegradada()) {
+        <section class="connection-banner" [class.connection-banner--danger]="estadoConexionDispositivo() === 'offline'" role="status" aria-live="polite">
+          <div>
+            <strong>{{ etiquetaConexionDispositivo() }}</strong>
+            <span>{{ detalleConexionDispositivo() }}</span>
+            <small>{{ textoReintentoConexion() }}</small>
+          </div>
+          <button type="button" class="btn btn-light" [disabled]="estadoConexionDispositivo() === 'retrying'" (click)="reintentarConexion()">
+            {{ estadoConexionDispositivo() === 'retrying' ? 'Reintentando...' : 'Reintentar conexion' }}
+          </button>
+        </section>
+      }
+
+      @if (avisoRealtimeVisible()) {
+        <section class="connection-banner connection-banner--soft" role="status" aria-live="polite">
+          <div>
+            <strong>Tiempo real en reintento</strong>
+            <span>{{ detalleRealtime() }}</span>
+            <small>{{ textoReintentoConexion() }}</small>
+          </div>
+          <button type="button" class="btn btn-light" [disabled]="estadoConexionDispositivo() === 'retrying'" (click)="reintentarConexion()">
+            Reintentar ahora
+          </button>
+        </section>
+      }
+
+      <section
+        #areaClientes
+        class="client-screen"
+        [class.client-screen--fullscreen]="pantallaCompletaActiva()"
+        aria-label="Pantalla visible para clientes">
+        <header class="client-header">
+          <strong>{{ tituloPantalla() }}</strong>
+          <span>{{ pantallaOperativa() ? subtituloPantalla() : etiquetaConexionDispositivo() + ' - ultimo estado disponible' }}</span>
+        </header>
+
+      @if (pantallaDegradada()) {
+        <section class="client-connection-strip" [class.client-connection-strip--danger]="estadoConexionDispositivo() === 'offline'">
+          <strong>{{ etiquetaConexionDispositivo() }}</strong>
+          <span>{{ detalleConexionDispositivo() }}</span>
+        </section>
+      } @else if (avisoRealtimeVisible()) {
+        <section class="client-connection-strip">
+          <strong>Tiempo real en reintento</strong>
+          <span>Mostrando datos por consulta hasta recuperar sincronizacion automatica.</span>
+        </section>
+      }
+
+      <main class="call-stage" [class.call-stage-empty]="!llamadoActual()" [class.call-stage-new]="mensajeEsNuevoLlamado()">
+        @if (llamadoActual(); as llamado) {
+          <div class="stage-heading">
+            <span>Llamando ahora</span>
+            <time>{{ llamado.calledAt | date:'shortTime' }}</time>
+          </div>
+
+          <section class="main-call" aria-label="Ticket llamado">
+            <article class="ticket-panel">
+              <span>Ticket</span>
+              <strong>{{ llamado.issuedCode }}</strong>
+            </article>
+
+            <article class="counter-panel">
+              <span>Modulo</span>
+              <strong>{{ llamado.counterName }}</strong>
+              <small>Dirigirse a este punto de atencion</small>
+            </article>
+          </section>
+
+          <dl class="call-meta">
+            <div>
+              <dt>Fila</dt>
+              <dd>{{ llamado.queueName }}</dd>
+            </div>
+            <div>
+              <dt>Servicio</dt>
+              <dd>{{ llamado.serviceName }}</dd>
+            </div>
+            <div>
+              <dt>Tipo</dt>
+              <dd>{{ etiquetaTipoLlamado(llamado.callType) }}</dd>
+            </div>
+            <div>
+              <dt>Intento</dt>
+              <dd>{{ llamado.callAttempt }}</dd>
+            </div>
+          </dl>
+        } @else if (cargandoLlamados()) {
+          <div class="empty-call">
+            <span>Actualizando</span>
+            <strong>Consultando llamados</strong>
+            <p>La pantalla esta sincronizando los tickets recientes.</p>
+          </div>
+        } @else {
+          <div class="empty-call">
+            <span>En espera</span>
+            <strong>Sin llamados activos</strong>
+            <p>El proximo ticket aparecera aqui automaticamente.</p>
+          </div>
+        }
+      </main>
+
+      <section class="lower-grid">
+        <section class="history-board" aria-label="Llamados recientes">
+          <header class="board-header">
+            <div>
+              <span>Historial</span>
+              <h2>Llamados recientes</h2>
+            </div>
+            <strong>{{ totalCount() }} llamados</strong>
+          </header>
+
+          @if (!cargandoLlamados() && llamados().length === 0) {
+            <div class="history-empty">
+              <strong>Sin llamados recientes</strong>
+              <span>Cuando una ventanilla llame un ticket, aparecera en esta lista.</span>
+            </div>
+          } @else {
+            <ol class="history-track">
+              @for (llamado of llamados(); track llamado.ticketCallId; let indice = $index) {
+                <li class="history-call" [class.history-call-current]="indice === 0">
+                  <span>{{ indice + 1 }}</span>
+                  <strong>{{ llamado.issuedCode }}</strong>
+                  <em>{{ llamado.counterName }}</em>
+                  <small>{{ llamado.calledAt | date:'shortTime' }} - intento {{ llamado.callAttempt }}</small>
+                </li>
+              }
+            </ol>
+          }
+
+          @if (!pantallaCompletaActiva()) {
+            <footer class="pager">
+              @if (cargandoLlamados()) {
+                <span>Actualizando...</span>
+              } @else {
+                <span>Pagina {{ pagina() }} de {{ totalPages() || 1 }}</span>
+              }
+              <div>
+                <button type="button" class="btn btn-light" [disabled]="pagina() <= 1 || !pantallaOperativa()" (click)="paginaAnterior()">Anterior</button>
+                <button type="button" class="btn btn-light" [disabled]="pagina() >= totalPages() || !pantallaOperativa()" (click)="paginaSiguiente()">Siguiente</button>
+              </div>
+            </footer>
+          }
+        </section>
+      </section>
+      </section>
+    </section>
+  }
+</section>
